@@ -1,0 +1,101 @@
+import json
+import sys
+from pathlib import Path
+
+import httpx
+from strands import Agent, tool
+from strands.memory import MemoryManager
+from strands.session import FileSessionManager
+from strands.storage import LocalFileStorage
+from strands.vended_memory_stores import FileMemoryStore
+
+DEFAULT_SESSION_ID = "lisbon"
+DEFAULT_PROMPT = "Which day of my trip is best for being outside?"
+SESSIONS_DIR = Path(__file__).parent / "sessions"
+
+SYSTEM_PROMPT = """You help people plan their trips around the weather.
+Search your memory for the user's preferences before you give advice.
+When the user tells you something about themselves, like what they enjoy doing
+on a trip, save it to memory under the heading "# User preferences" before you answer."""
+
+
+def fetch_json(url: str, params: dict) -> dict:
+    return httpx.get(url, params=params).raise_for_status().json()
+
+
+def find_city(city: str) -> dict | None:
+    """Look up a city's coordinates with Open-Meteo's geocoding API."""
+    places = fetch_json(
+        "https://geocoding-api.open-meteo.com/v1/search", {"name": city, "count": 1}
+    ).get("results")
+    return places[0] if places else None
+
+
+@tool
+def get_weather(city: str) -> str:
+    """Get the current weather for a city, as it is right now.
+
+    Args:
+        city: The name of the city, e.g. Lisbon.
+    """
+    place = find_city(city)
+    if not place:
+        return f"Could not find a city named {city}."
+    weather = fetch_json(
+        "https://api.open-meteo.com/v1/forecast",
+        {
+            "latitude": place["latitude"],
+            "longitude": place["longitude"],
+            "current": "temperature_2m,precipitation,weather_code,wind_speed_10m",
+            "timezone": "auto",
+        },
+    )
+    return json.dumps({"city": place["name"], "country": place.get("country"), **weather})
+
+
+@tool
+def get_forecast(city: str, days: int = 3) -> str:
+    """Get the daily weather forecast for a city, starting with today.
+
+    Use this for questions about tomorrow or the coming days.
+
+    Args:
+        city: The name of the city, e.g. Lisbon.
+        days: Number of days to forecast, from 1 to 16. Day 1 is today, day 2 is tomorrow.
+    """
+    place = find_city(city)
+    if not place:
+        return f"Could not find a city named {city}."
+    forecast = fetch_json(
+        "https://api.open-meteo.com/v1/forecast",
+        {
+            "latitude": place["latitude"],
+            "longitude": place["longitude"],
+            "daily": "weather_code,temperature_2m_max,temperature_2m_min,"
+            "precipitation_sum,precipitation_probability_max",
+            "forecast_days": days,
+            "timezone": "auto",
+        },
+    )
+    return json.dumps({"city": place["name"], "country": place.get("country"), **forecast})
+
+
+# The first argument picks the session, the rest is the prompt.
+session_id = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_SESSION_ID
+prompt = " ".join(sys.argv[2:]) or DEFAULT_PROMPT
+
+# The session manager saves the conversation to disk after each run, and loads it again on the next.
+session_manager = FileSessionManager(session_id=session_id, storage_dir=str(SESSIONS_DIR))
+
+# The memory store is shared by all sessions, and saves what the agent learns about us in memory/.
+memory_store = FileMemoryStore(name="travel", storage=LocalFileStorage(str(Path(__file__).parent)))
+memory_manager = MemoryManager(stores=[memory_store], add_tool_config=True, injection=False)
+
+agent = Agent(
+    system_prompt=SYSTEM_PROMPT,
+    tools=[get_weather, get_forecast],
+    session_manager=session_manager,
+    memory_manager=memory_manager,
+)
+
+agent(prompt)
