@@ -113,6 +113,8 @@ make run-typescript LAB=02-weather-tool   # npm install and run
 | 07 | Today tool: a tool that tells the agent today's date | [python](labs/python/07-today-tool) | [typescript](labs/typescript/07-today-tool) |
 | 08 | System prompt: today's date in the system prompt | [python](labs/python/08-system-prompt) | [typescript](labs/typescript/08-system-prompt) |
 | 09 | Context injector: today's date added to every model call | [python](labs/python/09-context-injector) | [typescript](labs/typescript/09-context-injector) |
+| 10 | Hooks: print every tool call before and after it runs | [python](labs/python/10-tool-hooks) | [typescript](labs/typescript/10-tool-hooks) |
+| 11 | Hooks and interrupts: approve what the agent saves to memory | [python](labs/python/11-approve-memory) | [typescript](labs/typescript/11-approve-memory) |
 
 ## Resources
 
