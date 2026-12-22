@@ -21,6 +21,9 @@ const HOTEL_LIMIT_NOK = 2000
 const SYSTEM_PROMPT = `You help people find and book hotels.
 Every price you mention comes from a tool, with its currency. Never guess a price.`
 
+// What the agent booked in this run, so we know if it still has a question for us.
+const booked: string[] = []
+
 const bookHotel = tool({
   name: 'book_hotel',
   description: 'Book a hotel room.',
@@ -32,8 +35,10 @@ const bookHotel = tool({
     currency: z.string().describe('The currency of the price, e.g. NOK.'),
   }),
   // This lab books nothing. A real agent would call a booking service here.
-  callback: ({ hotel, checkIn, checkOut }) =>
-    `Booked ${hotel} from ${checkIn} to ${checkOut}. (Not really: this lab books nothing.)`,
+  callback: ({ hotel, checkIn, checkOut }) => {
+    booked.push(hotel)
+    return `Booked ${hotel} from ${checkIn} to ${checkOut}. (Not really: this lab books nothing.)`
+  },
 })
 
 const nights = (checkIn: string, checkOut: string) => Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / 86_400_000)
@@ -148,4 +153,10 @@ agent.addHook(BeforeToolCallEvent, (event) => {
 
 const prompt = process.argv.slice(2).filter((arg) => !arg.startsWith('--')).join(' ')
 await agent.invoke(prompt || 'Book the best-rated hotel you can find in Vienna, from Friday 8 to Sunday 10 January 2027.')
+
+// After a denied booking, the agent usually asks what to do next. We answer, like a user would.
+if (!booked.length && !prompt && !process.argv.includes('--no')) {
+  console.log('\n> Yes, please book the best-rated one within the limit.\n')
+  await agent.invoke('Yes, please book the best-rated one within the limit.')
+}
 await closeAll()

@@ -8,6 +8,8 @@ A hotel agent with a `book_hotel` tool, and three interventions that run around 
 
 `book_hotel` books nothing. It only says it did.
 
+When the best-rated hotel is over the limit, the agent usually stops and asks what to do. The lab then answers for you, like a user would: "Yes, please book the best-rated one within the limit." With your own prompt, or with `--no`, it doesn't.
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate

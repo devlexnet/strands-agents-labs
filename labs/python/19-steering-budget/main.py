@@ -18,6 +18,10 @@ SYSTEM_PROMPT = """You help people find and book hotels.
 Every price you mention comes from a tool, with its currency. Never guess a price."""
 
 
+# What the agent booked in this run, so we know if it still has a question for us.
+booked: list[str] = []
+
+
 @tool
 def book_hotel(hotel: str, check_in: str, check_out: str, price_per_night: float, currency: str) -> str:
     """Book a hotel room.
@@ -30,6 +34,7 @@ def book_hotel(hotel: str, check_in: str, check_out: str, price_per_night: float
         currency: The currency of the price, e.g. NOK.
     """
     # This lab books nothing. A real agent would call a booking service here.
+    booked.append(hotel)
     return f"Booked {hotel} from {check_in} to {check_out}. (Not really: this lab books nothing.)"
 
 
@@ -149,3 +154,8 @@ agent = Agent(
 
 prompts = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
 agent(prompts[0] if prompts else "Book the best-rated hotel you can find in Vienna, from Friday 8 to Sunday 10 January 2027.")
+
+# After a denied booking, the agent usually asks what to do next. We answer, like a user would.
+if not booked and not prompts and "--no" not in sys.argv:
+    print("\n> Yes, please book the best-rated one within the limit.\n")
+    agent("Yes, please book the best-rated one within the limit.")
