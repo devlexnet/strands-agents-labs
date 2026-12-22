@@ -47,7 +47,7 @@ def handler(event: dict, context: object) -> None:
         result = team(trip["request"])
         plan = result.results["planner"].result.structured_output.model_dump()
 
-        # The script the sandbox agent wrote in lab 20. Here it's just code we run, no agent and no sandbox.
+        # The script the sandbox agent wrote in lab 21. Here it's just code we run, no agent and no sandbox.
         work.mkdir(exist_ok=True)
         (work / "trip-plan.json").write_text(json.dumps(plan))
         script = Path(__file__).parent / "make_document.py"

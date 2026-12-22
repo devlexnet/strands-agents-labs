@@ -1,4 +1,4 @@
-# Lab 20: The travel document (Python)
+# Lab 21: The travel document (Python)
 
 The plan from lab 17 becomes a page the traveller can print and take along. The agent writes the code for it, and runs it in a sandbox:
 
@@ -18,6 +18,6 @@ python main.py
 
 Open `travel-document.html` in a browser, and print it to PDF if you like.
 
-The same lab in [TypeScript](../../typescript/20-travel-document-sandbox). Both use the same `trip-plan.json`, and in both the agent writes Python, because that's what the container has.
+The same lab in [TypeScript](../../typescript/21-travel-document-sandbox). Both use the same `trip-plan.json`, and in both the agent writes Python, because that's what the container has.
 
 Uses Amazon Bedrock by default, so AWS credentials with model access are required. See the [root README](../../../README.md) for other providers.

@@ -1,4 +1,4 @@
-# Lab 21: What it costs, and where it runs (Python)
+# Lab 22: What it costs, and where it runs (Python)
 
 The trip team from lab 17, with tracing on, and a way to run it on AWS.
 
@@ -26,7 +26,7 @@ A tool that raises an error shows as `ERROR` in the tree. A tool that answers wi
 
 - `api.py`: the Lambda behind a function URL with `AWS_IAM` auth. `POST /trips` writes the request to DynamoDB, starts the worker without waiting, and answers `202` with a `trip_id`. `GET /trips/<trip_id>` gives the status, the cost, and a link to the document that works for an hour.
 - `worker.py`: the Lambda that runs the team, with the same tracing. It writes the plan and the travel document to S3, and the status, tokens and cost to DynamoDB.
-- `make_document.py`: the script the agent wrote in lab 20, with one change: it reads the folder from `WORK_DIR`. Lambda has no Docker, so here it's just code we run, no agent and no sandbox.
+- `make_document.py`: the script the agent wrote in lab 21, with one change: it reads the folder from `WORK_DIR`. Lambda has no Docker, so here it's just code we run, no agent and no sandbox.
 - `infra/`: Terraform for the table, the bucket, both functions, their roles and the function URL.
 
 ```bash
@@ -46,6 +46,6 @@ awscurl --service lambda --region eu-north-1 "$(terraform output -raw api_url)tr
 
 The Terraform keeps its state locally. Use a remote backend if more than one person works on it.
 
-The same lab in [TypeScript](../../typescript/21-deploy-observability), without the deploy part.
+The same lab in [TypeScript](../../typescript/22-deploy-observability), without the deploy part.
 
 Uses Amazon Bedrock by default, so AWS credentials with model access are required. See the [root README](../../../README.md) for other providers.

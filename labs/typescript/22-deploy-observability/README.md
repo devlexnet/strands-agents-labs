@@ -1,4 +1,4 @@
-# Lab 21: What it costs (TypeScript)
+# Lab 22: What it costs (TypeScript)
 
 The trip team from lab 17, with tracing on:
 
@@ -16,6 +16,6 @@ npm start
 
 With `--otlp`, the spans also go to an OpenTelemetry collector at `OTEL_EXPORTER_OTLP_ENDPOINT`, like Jaeger on `http://localhost:4318`.
 
-The deploy part, with Lambda, DynamoDB, S3 and Terraform, is in the [Python lab](../../python/21-deploy-observability).
+The deploy part, with Lambda, DynamoDB, S3 and Terraform, is in the [Python lab](../../python/22-deploy-observability).
 
 Uses Amazon Bedrock by default, so AWS credentials with model access are required. See the [root README](../../../README.md) for other providers.

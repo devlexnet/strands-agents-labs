@@ -123,8 +123,8 @@ make run-typescript LAB=02-weather-tool   # npm install and run
 | 17 | Multi-agent: flight, hotel and guide agents in a graph, and a planner | [python](labs/python/17-trip-planner-agents) | [typescript](labs/typescript/17-trip-planner-agents) |
 | 18 | Decisions and routing: who handles a request, and on which model | [python](labs/python/18-routing-decider) | [typescript](labs/typescript/18-routing-decider) |
 | 19 | Interventions: a budget, a human approval and prices with a source | [python](labs/python/19-steering-budget) | [typescript](labs/typescript/19-steering-budget) |
-| 20 | Sandbox: the agent writes the travel document in Docker | [python](labs/python/20-travel-document-sandbox) | [typescript](labs/typescript/20-travel-document-sandbox) |
-| 21 | Tracing: the cost of every model call, and a design for Lambda, DynamoDB and S3 | [python](labs/python/21-deploy-observability) | [typescript](labs/typescript/21-deploy-observability) |
+| 21 | Sandbox: the agent writes the travel document in Docker | [python](labs/python/21-travel-document-sandbox) | [typescript](labs/typescript/21-travel-document-sandbox) |
+| 22 | Tracing: the cost of every model call, and a design for Lambda, DynamoDB and S3 | [python](labs/python/22-deploy-observability) | [typescript](labs/typescript/22-deploy-observability) |
 
 ## Resources
 

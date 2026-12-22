@@ -1,6 +1,6 @@
 """
 make_document.py
-Written by the agent in lab 20. Reads trip-plan.json and writes travel-document.html —
+Written by the agent in lab 21. Reads trip-plan.json and writes travel-document.html —
 a single printable page containing every piece of information from the plan.
 """
 
@@ -11,7 +11,7 @@ from html import escape
 import re
 
 # ── load data ────────────────────────────────────────────────────────────────
-# The one change from lab 20: the folder comes from WORK_DIR, since Lambda can only write to /tmp.
+# The one change from lab 21: the folder comes from WORK_DIR, since Lambda can only write to /tmp.
 WORK = Path(os.environ.get("WORK_DIR", "/work"))
 plan = json.loads((WORK / "trip-plan.json").read_text())
 
