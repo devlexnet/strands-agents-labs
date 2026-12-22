@@ -1,0 +1,127 @@
+// The trip team from lab 17: three specialists and a planner, in a graph.
+import { AfterToolCallEvent, Agent, BeforeToolCallEvent } from '@strands-agents/sdk'
+import { Graph } from '@strands-agents/sdk/multiagent'
+import { ContextInjector } from '@strands-agents/sdk/vended-plugins/context-injector'
+import { AgentSkills } from '@strands-agents/sdk/vended-plugins/skills'
+import { read } from '@strands-agents/sdk/vended-tools/read'
+import { z } from 'zod'
+import { convertCurrency, getForecast, hotels, keepItShort, kiwi, today, transitRoute, wikivoyage } from './trip-tools.js'
+
+export const DEFAULT_PROMPT =
+  'Plan a weekend in Vienna for one person, flying from Oslo on Friday 8 January 2027 and back on Sunday 10 January. ' +
+  'The budget for flights and hotel is 5000 NOK.'
+
+// Each agent gets the whole trip as its task, so each one is told to do only its own part.
+const TRUST =
+  'Every price, time and place comes from a tool, with its source and when it was fetched. Never guess one. If a tool has no answer, say so.'
+
+const knowsTheDate = () => new ContextInjector({ renderContent: async () => `<today>${today()}</today>`, trigger: 'everyTurn' })
+
+function showCalls(agent: Agent) {
+  agent.addHook(BeforeToolCallEvent, (event) => {
+    console.log(`[${agent.id}] ${event.toolUse.name}(${JSON.stringify(event.toolUse.input).slice(0, 120)})`)
+  })
+  return agent
+}
+
+// Three specialists. Each one has only the tools for its own job.
+export const flightClient = kiwi()
+export const hotelClient = hotels()
+
+const flights = showCalls(
+  new Agent({
+    id: 'flights',
+    name: 'flights',
+    description: 'Finds flights with Kiwi.com.',
+    systemPrompt: `You find flights, nothing else. Others in the team find hotels and plan the days. Report the three cheapest flights each way with price, times, flight numbers and booking link. ${TRUST}`,
+    tools: [flightClient],
+    plugins: [knowsTheDate()],
+    printer: false,
+  }),
+)
+flights.addHook(AfterToolCallEvent, keepItShort)
+
+const hotelFinder = showCalls(
+  new Agent({
+    id: 'hotels',
+    name: 'hotels',
+    description: 'Finds hotels and their prices per night.',
+    systemPrompt: `You find hotels, nothing else. Others in the team find flights and plan the days. Report the three best hotels for the budget with price per night, rating and link. ${TRUST}`,
+    tools: [hotelClient],
+    plugins: [knowsTheDate()],
+    printer: false,
+  }),
+)
+
+const guide = showCalls(
+  new Agent({
+    id: 'guide',
+    name: 'guide',
+    description: 'Plans the days in the city, and the way from the airport.',
+    systemPrompt: `You plan what to do in the city each day, and how to get between the airport and the city centre, nothing else. Others in the team find flights and hotels. Use your skills. ${TRUST}`,
+    tools: [wikivoyage, transitRoute, getForecast, read],
+    plugins: [new AgentSkills({ skills: [new URL('./skills', import.meta.url).pathname] }), knowsTheDate()],
+    printer: false,
+  }),
+)
+
+// The planner gets the three reports, and gives back a plan we can use in code.
+const TripPlan = z.object({
+  city: z.string(),
+  dates: z.string(),
+  flight: z.object({
+    summary: z.string().describe('Airline, flight numbers and times, both ways'),
+    price: z.number(),
+    currency: z.string(),
+    bookingUrls: z.array(z.string()).describe('One link per ticket'),
+    fetchedAt: z.string(),
+  }),
+  hotel: z.object({
+    name: z.string(),
+    pricePerNight: z.number(),
+    nights: z.number(),
+    total: z.number(),
+    currency: z.string(),
+    url: z.string(),
+    fetchedAt: z.string(),
+  }),
+  airportTransfer: z.string(),
+  days: z.array(
+    z.object({
+      date: z.string().describe('YYYY-MM-DD'),
+      plan: z.array(z.string()).describe('What to do, in order, with prices where the guide listed them'),
+      weather: z.string().nullable().describe('The forecast for the day, or null if there is no forecast for it yet'),
+    }),
+  ),
+  totalCost: z.number().describe("Flight plus hotel, in the budget's currency"),
+  budget: z.number(),
+  budgetCurrency: z.string(),
+  withinBudget: z.boolean(),
+  sources: z.array(z.string()),
+})
+
+const planner = showCalls(
+  new Agent({
+    id: 'planner',
+    name: 'planner',
+    description: 'Puts the trip together.',
+    systemPrompt:
+      'You put a trip together from the reports of a flight finder, a hotel finder and a city guide. ' +
+      "Pick one flight and one hotel that fit the budget together. Convert prices into the budget's currency " +
+      "with convert_currency, and don't do the rate in your head. Use only what the reports say. If something is missing, say so.",
+    tools: [convertCurrency],
+    structuredOutputSchema: TripPlan,
+    printer: false,
+  }),
+)
+
+// A node starts when all the nodes with an edge into it are done, so the planner waits for all three reports.
+export const graph = new Graph({
+  nodes: [flights, hotelFinder, guide, planner],
+  edges: [
+    ['flights', 'guide'],
+    ['flights', 'planner'],
+    ['hotels', 'planner'],
+    ['guide', 'planner'],
+  ],
+})

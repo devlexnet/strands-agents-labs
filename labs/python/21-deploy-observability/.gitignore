@@ -1,0 +1,7 @@
+# Made by the lab, not part of it.
+trip-plan.json
+prices.json
+deploy/build/
+deploy/infra/package.zip
+deploy/infra/.terraform/
+deploy/infra/*.tfstate*
