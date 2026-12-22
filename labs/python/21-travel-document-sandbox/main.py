@@ -13,14 +13,15 @@ from strands.sandbox.docker import DockerSandbox
 HERE = Path(__file__).parent
 CONTAINER = "trip-document-sandbox"
 
-SYSTEM_PROMPT = """You turn a trip plan into a travel document that a traveller can print and take with them.
+SYSTEM_PROMPT = """You turn a trip file into a travel document that a traveller can print and take with them.
 You work in a sandbox with Python 3.13 and its standard library, and no internet.
 Write a Python script, run it, and check its output. Fix it until it works."""
 
-TASK = """The trip plan is in /work/trip-plan.json. Write /work/make_document.py, which reads it and writes
-/work/travel-document.html: one printable page with the flights, the hotel, the way to and from the airport,
-a schedule for each day with the places to eat, the total cost against the budget, and the sources.
-Use only what's in the plan, and keep every booking link. Run the script, and check that the page has all of it."""
+TASK = """The trip file is in /work/trip.json. Write /work/make_document.py, which reads it and writes
+/work/travel-document.html: one printable page with the flights, the hotel and its booking sites, the way to and from
+the airport, a plan for each day with what to do if the weather is bad, the weather and where it came from, the budget,
+and when the prices were found. Use only what's in the trip file, and keep every link.
+Run the script, and check that the page has all of it."""
 
 
 def show_call(event: BeforeToolCallEvent) -> None:
@@ -44,22 +45,34 @@ def start_container() -> None:
     subprocess.run(["docker", "exec", CONTAINER, "mkdir", "-p", "/work"], check=True)
 
 
-def check(document: str, plan: dict) -> list[str]:
-    """What must be on the page, straight from the plan. The model doesn't get to decide this."""
+def pick(item: dict, *keys: str):
+    """The trip file from lab 20 in Python says google_flights_url, the one from TypeScript googleFlightsUrl."""
+    return next(item[key] for key in keys if key in item)
+
+
+def check(document: str, trip: dict) -> list[str]:
+    """What must be on the page, straight from the trip file. The model doesn't get to decide this."""
     text = html.unescape(document)
-    must_have = re.findall(r"\b[A-Z0-9]{2}\d{3,4}\b", plan["flight"]["summary"])  # flight numbers, like DY1632
-    must_have += [plan["hotel"]["name"], *plan["flight"]["booking_urls"], plan["hotel"]["url"]]
-    # Each day, written the way people write dates, like 8 January.
-    must_have += [f"{date.fromisoformat(day['date']).day} {date.fromisoformat(day['date']):%B}" for day in plan["days"]]
-    return [item for item in must_have if item not in text]
+    flights = [trip["flights"]["outbound"], trip["flights"]["return"]]
+    missing = []
+    # Flight numbers, like "Norwegian DY 1632" in the trip file. DY 1632 and DY1632 both count.
+    for name in (name for flight in flights for name in flight["flights"]):
+        airline, number = name.split()[-2:]
+        if not re.search(rf"{airline}\s?{number}", text):
+            missing.append(f"{airline} {number}")
+    must_have = [pick(flight, "google_flights_url", "googleFlightsUrl") for flight in flights]
+    must_have += [trip["hotel"]["name"], trip["hotel"]["website"]]
+    # Each day, written the way people write dates, like 8 January or 8 Jan.
+    must_have += [f"{date.fromisoformat(day['date']).day} {date.fromisoformat(day['date']):%b}" for day in trip["days"]]
+    return missing + [item for item in must_have if item not in text]
 
 
 async def main() -> None:
     start_container()
     try:
         sandbox = DockerSandbox(CONTAINER, working_dir="/work")
-        plan_text = (HERE / "trip-plan.json").read_text()
-        await sandbox.write_text("/work/trip-plan.json", plan_text)
+        trip_text = (HERE / "trip.json").read_text()
+        await sandbox.write_text("/work/trip.json", trip_text)
 
         # The sandbox brings its own tools: a shell and a file editor, both inside the container.
         agent = Agent(system_prompt=SYSTEM_PROMPT, sandbox=sandbox, hooks=[show_call, show_result], callback_handler=None)
@@ -71,9 +84,9 @@ async def main() -> None:
         (HERE / "travel-document.html").write_text(document)
         (HERE / "make_document.py").write_text(await sandbox.read_text("/work/make_document.py"))
 
-        missing = check(document, json.loads(plan_text))
+        missing = check(document, json.loads(trip_text))
         print(f"\nSaved travel-document.html ({len(document)} characters) and make_document.py.")
-        print("Check against the plan:", "all there" if not missing else f"missing {missing}")
+        print("Check against the trip file:", "all there" if not missing else f"missing {missing}")
         usage = result.metrics.accumulated_usage
         print(f"Tokens: {usage['inputTokens']} in, {usage['outputTokens']} out, {result.metrics.cycle_count} cycles")
     finally:
