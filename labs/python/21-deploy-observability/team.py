@@ -15,11 +15,9 @@ from strands.vended_tools.read import read
 from trip_tools import (
     convert_currency,
     get_forecast,
-    hotels,
-    keep_it_short,
-    kiwi,
     today,
     transit_route,
+    travel,
     wikivoyage,
 )
 
@@ -93,10 +91,10 @@ def build_team() -> Graph:
     # Three specialists. Each one has only the tools for its own job.
     flights = Agent(
         name="flights",
-        description="Finds flights with Kiwi.com.",
-        system_prompt=f"You find flights, nothing else. Others in the team find hotels and plan the days. Report the three cheapest flights each way with price, times, flight numbers and booking link. {TRUST}",
-        tools=[kiwi()],
-        hooks=[show_call, keep_it_short],
+        description="Finds flights with Google Flights.",
+        system_prompt=f"You find flights, nothing else. Others in the team find hotels and plan the days. Report the three cheapest flights each way with price, times, flight numbers and the Google Flights link. {TRUST}",
+        tools=[travel("search_flights")],
+        hooks=[show_call],
         plugins=[knows_the_date()],
         callback_handler=None,
     )
@@ -104,8 +102,8 @@ def build_team() -> Graph:
     hotel_finder = Agent(
         name="hotels",
         description="Finds hotels and their prices per night.",
-        system_prompt=f"You find hotels, nothing else. Others in the team find flights and plan the days. Report the three best hotels for the budget with price per night, rating and link. {TRUST}",
-        tools=[hotels()],
+        system_prompt=f"You find hotels, nothing else. Others in the team find flights and plan the days. Report the three best hotels for the budget with price per night, rating and website. Compare booking sites only for your top pick. {TRUST}",
+        tools=[travel("search_hotels", "hotel_prices")],
         hooks=[show_call],
         plugins=[knows_the_date()],
         callback_handler=None,

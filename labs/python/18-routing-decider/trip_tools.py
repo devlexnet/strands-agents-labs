@@ -1,15 +1,15 @@
 """The trip agent's tools, from labs 15 and 16, in one place, so every agent in the team can use them."""
 
 import json
+import os
 import re
 import sys
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 import httpx
-from mcp.client.stdio import StdioServerParameters, stdio_client
+from mcp.client.stdio import StdioServerParameters, get_default_environment, stdio_client
 from strands import tool
-from strands.hooks import AfterToolCallEvent
 from strands.tools.mcp import MCPClient
 
 # Free services ask us to say who we are, with a way to reach us.
@@ -151,54 +151,17 @@ def convert_currency(amount: float, from_currency: str, to_currency: str) -> str
     )
 
 
-# Someone else's MCP server for flights, and our own for hotels, from lab 15.
-def kiwi() -> MCPClient:
-    # Kiwi's server also has a feedback-to-devs tool, which sends a message to Kiwi.
-    # Our agent only needs to search, so that's the only tool it gets.
-    return MCPClient(url="https://mcp.kiwi.com", tool_filters={"allowed": ["search-flight"]})
-
-
-def hotels() -> MCPClient:
-    return MCPClient(lambda: stdio_client(StdioServerParameters(command=sys.executable, args=["hotels_server.py"])))
-
-
-# How many flights we pass on to the model. The rest is cut away by keep_it_short.
-MAX_FLIGHTS = 5
-
-
-def size_of(result: dict) -> int:
-    return sum(len(block.get("text", "")) for block in result["content"])
-
-
-def keep_it_short(event: AfterToolCallEvent) -> None:
-    """Kiwi's server decides how much it sends back, but we decide how much of it the model sees."""
-    before = size_of(event.result)
-    if event.tool_use["name"] == "search-flight" and event.result["status"] == "success":
-        found = json.loads(event.result["content"][0]["text"])
-        flights = sorted(found.get("itineraries", []), key=lambda flight: flight["price"])[:MAX_FLIGHTS]
-        short = {
-            "query": found.get("query"),
-            # Keep Kiwi's own error, so the model knows the search failed and didn't just find nothing.
-            **({"error": found["error"]} if found.get("error") else {}),
-            "fetched_at": datetime.now(timezone.utc).isoformat(timespec="minutes"),
-            "flights": [
-                {
-                    "price": flight["priceFormatted"],
-                    "booking_url": flight["bookingUrl"],
-                    "baggage": flight["baggage"],
-                    **{
-                        leg: {
-                            "departure": flight[leg]["departureTime"],
-                            "arrival": flight[leg]["arrivalTime"],
-                            "stops": flight[leg]["stops"],
-                            "route": " → ".join(flight[leg]["route"]),
-                            "flights": [f"{s['carrierName']} {s['flightNumber']}" for s in flight[leg]["segments"]],
-                        }
-                        for leg in ("outbound", "inbound")
-                        if flight.get(leg)
-                    },
-                }
-                for flight in flights
-            ],
-        }
-        event.result = {**event.result, "content": [{"text": json.dumps(short, ensure_ascii=False)}]}
+# Our own MCP server for flight and hotel prices, from lab 15.
+# The stdio client only hands the server a few safe environment variables, so we pass the SerpApi key on ourselves.
+# Each agent gets only the tools it needs: the flight finder can't search hotels, and the other way round.
+def travel(*tools: str) -> MCPClient:
+    return MCPClient(
+        lambda: stdio_client(
+            StdioServerParameters(
+                command=sys.executable,
+                args=["travel_server.py"],
+                env={**get_default_environment(), "SERPAPI_API_KEY": os.environ.get("SERPAPI_API_KEY", "")},
+            )
+        ),
+        tool_filters={"allowed": list(tools)},
+    )

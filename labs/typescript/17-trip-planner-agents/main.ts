@@ -1,11 +1,11 @@
 import { writeFile } from 'node:fs/promises'
-import { AfterToolCallEvent, Agent, BeforeToolCallEvent } from '@strands-agents/sdk'
+import { Agent, BeforeToolCallEvent } from '@strands-agents/sdk'
 import { Graph } from '@strands-agents/sdk/multiagent'
 import { ContextInjector } from '@strands-agents/sdk/vended-plugins/context-injector'
 import { AgentSkills } from '@strands-agents/sdk/vended-plugins/skills'
 import { read } from '@strands-agents/sdk/vended-tools/read'
 import { z } from 'zod'
-import { convertCurrency, getForecast, hotels, keepItShort, kiwi, today, transitRoute, wikivoyage } from './trip-tools.js'
+import { convertCurrency, getForecast, today, transitRoute, travel, wikivoyage } from './trip-tools.js'
 
 const DEFAULT_PROMPT =
   'Plan a weekend in Vienna for one person, flying from Oslo on Friday 8 January 2027 and back on Sunday 10 January. ' +
@@ -25,26 +25,25 @@ function showCalls(agent: Agent) {
 }
 
 // Three specialists. Each one has only the tools for its own job.
-const flightClient = kiwi()
-const hotelClient = hotels()
+const flightClient = travel('search_flights')
+const hotelClient = travel('search_hotels', 'hotel_prices')
 
 const flights = showCalls(
   new Agent({
     id: 'flights',
-    description: 'Finds flights with Kiwi.com.',
-    systemPrompt: `You find flights, nothing else. Others in the team find hotels and plan the days. Report the three cheapest flights each way with price, times, flight numbers and booking link. ${TRUST}`,
+    description: 'Finds flights with Google Flights.',
+    systemPrompt: `You find flights, nothing else. Others in the team find hotels and plan the days. Report the three cheapest flights each way with price, times, flight numbers and the Google Flights link. ${TRUST}`,
     tools: [flightClient],
     plugins: [knowsTheDate()],
     printer: false,
   }),
 )
-flights.addHook(AfterToolCallEvent, keepItShort)
 
 const hotelFinder = showCalls(
   new Agent({
     id: 'hotels',
     description: 'Finds hotels and their prices per night.',
-    systemPrompt: `You find hotels, nothing else. Others in the team find flights and plan the days. Report the three best hotels for the budget with price per night, rating and link. ${TRUST}`,
+    systemPrompt: `You find hotels, nothing else. Others in the team find flights and plan the days. Report the three best hotels for the budget with price per night, rating and website. Compare booking sites only for your top pick. ${TRUST}`,
     tools: [hotelClient],
     plugins: [knowsTheDate()],
     printer: false,

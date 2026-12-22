@@ -1,11 +1,11 @@
 // The trip team from lab 17. Each function makes a fresh agent, on the model it's given.
-import { Agent, BeforeToolCallEvent, AfterToolCallEvent, type Model, type ModelRouter } from '@strands-agents/sdk'
+import { Agent, BeforeToolCallEvent, type Model, type ModelRouter } from '@strands-agents/sdk'
 import { Graph } from '@strands-agents/sdk/multiagent'
 import { ContextInjector } from '@strands-agents/sdk/vended-plugins/context-injector'
 import { AgentSkills } from '@strands-agents/sdk/vended-plugins/skills'
 import { read } from '@strands-agents/sdk/vended-tools/read'
 import { z } from 'zod'
-import { convertCurrency, getForecast, hotels, keepItShort, kiwi, today, transitRoute, wikivoyage } from './trip-tools.js'
+import { convertCurrency, getForecast, today, transitRoute, travel, wikivoyage } from './trip-tools.js'
 
 type AnyModel = Model | ModelRouter
 
@@ -25,12 +25,11 @@ export function flights(model: AnyModel) {
   const agent = new Agent({
     id: 'flights',
     model,
-    systemPrompt: `You find flights, nothing else. Others in the team find hotels and plan the days. Report the three cheapest flights each way with price, times, flight numbers and booking link. ${TRUST}`,
-    tools: [kiwi()],
+    systemPrompt: `You find flights, nothing else. Others in the team find hotels and plan the days. Report the three cheapest flights each way with price, times, flight numbers and the Google Flights link. ${TRUST}`,
+    tools: [travel('search_flights')],
     plugins: [knowsTheDate()],
     printer: false,
   })
-  agent.addHook(AfterToolCallEvent, keepItShort)
   return showCalls(agent)
 }
 
@@ -39,8 +38,8 @@ export function hotelFinder(model: AnyModel) {
     new Agent({
       id: 'hotels',
       model,
-      systemPrompt: `You find hotels, nothing else. Others in the team find flights and plan the days. Report the three best hotels for the budget with price per night, rating and link. ${TRUST}`,
-      tools: [hotels()],
+      systemPrompt: `You find hotels, nothing else. Others in the team find flights and plan the days. Report the three best hotels for the budget with price per night, rating and website. Compare booking sites only for your top pick. ${TRUST}`,
+      tools: [travel('search_hotels', 'hotel_prices')],
       plugins: [knowsTheDate()],
       printer: false,
     }),

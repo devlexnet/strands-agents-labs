@@ -10,7 +10,7 @@ pip install --quiet --target build --platform manylinux2014_aarch64 --implementa
   --only-binary=:all: -r ../requirements.txt
 
 # The team, its tools and skills from lab 17, the tracing, and the two handlers.
-cp ../team.py ../trip_tools.py ../hotels_server.py ../costs.py ../trace_tree.py build/
+cp ../team.py ../trip_tools.py ../travel_server.py ../costs.py ../trace_tree.py build/
 cp -R ../skills build/
 cp api.py worker.py make_document.py build/
 du -sh build

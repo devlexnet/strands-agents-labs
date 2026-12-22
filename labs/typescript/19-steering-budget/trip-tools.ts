@@ -1,6 +1,6 @@
 // The trip agent's tools, from labs 15 and 16, in one place, so every agent in the team can use them.
-import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
-import { AfterToolCallEvent, McpClient, TextBlock, ToolResultBlock, tool } from '@strands-agents/sdk'
+import { getDefaultEnvironment, StdioClientTransport } from '@modelcontextprotocol/client/stdio'
+import { McpClient, tool } from '@strands-agents/sdk'
 import { z } from 'zod'
 
 // Free services ask us to say who we are, with a way to reach us.
@@ -140,60 +140,22 @@ export const convertCurrency = tool({
   },
 })
 
-// Someone else's MCP server for flights, and our own for hotels, from lab 15.
-// Kiwi's server also has a feedback-to-devs tool, which sends a message to Kiwi.
-// Our agent only needs to search, so that's the only tool it gets.
+// Our own MCP server for flight and hotel prices, from lab 15.
+// The stdio client only hands the server a few safe environment variables, so we pass the SerpApi key on ourselves.
+// Each agent gets only the tools it needs: the flight finder can't search hotels, and the other way round.
 // Every client we open, so closeAll can disconnect them at the end.
 const opened: McpClient[] = []
-const keep = (client: McpClient) => (opened.push(client), client)
 
-export const kiwi = () => keep(new McpClient({ url: 'https://mcp.kiwi.com', toolFilters: { allowed: ['search-flight'] } }))
-export const hotels = () =>
-  keep(new McpClient({ transport: new StdioClientTransport({ command: 'npx', args: ['tsx', 'hotels-server.ts'] }) }))
+export function travel(...tools: string[]) {
+  const client = new McpClient({
+    transport: new StdioClientTransport({
+      command: 'npx',
+      args: ['tsx', 'travel-server.ts'],
+      env: { ...getDefaultEnvironment(), SERPAPI_API_KEY: process.env.SERPAPI_API_KEY ?? '' },
+    }),
+    toolFilters: { allowed: tools },
+  })
+  opened.push(client)
+  return client
+}
 export const closeAll = () => Promise.all(opened.map((client) => client.disconnect()))
-
-// How many flights we pass on to the model. The rest is cut away by keepItShort.
-const MAX_FLIGHTS = 5
-
-interface Leg {
-  departureTime: string
-  arrivalTime: string
-  stops: number
-  route: string[]
-  segments: { carrierName: string; flightNumber: string }[]
-}
-
-// Kiwi's server decides how much it sends back, but we decide how much of it the model sees.
-export function keepItShort(event: AfterToolCallEvent) {
-  if (event.toolUse.name === 'search-flight' && event.result.status === 'success') {
-    const text = event.result.content.map((block) => (block as { text?: string }).text ?? '').join('')
-    const found = JSON.parse(text)
-    const flights = [...(found.itineraries ?? [])].sort((a, b) => a.price - b.price).slice(0, MAX_FLIGHTS)
-    const leg = (l: Leg | undefined) =>
-      l && {
-        departure: l.departureTime,
-        arrival: l.arrivalTime,
-        stops: l.stops,
-        route: l.route.join(' → '),
-        flights: l.segments.map((s) => `${s.carrierName} ${s.flightNumber}`),
-      }
-    const short = {
-      query: found.query,
-      // Keep Kiwi's own error, so the model knows the search failed and didn't just find nothing.
-      ...(found.error ? { error: found.error } : {}),
-      fetchedAt: new Date().toISOString().slice(0, 16) + 'Z',
-      flights: flights.map((f) => ({
-        price: f.priceFormatted,
-        bookingUrl: f.bookingUrl,
-        baggage: f.baggage,
-        outbound: leg(f.outbound),
-        inbound: leg(f.inbound),
-      })),
-    }
-    event.result = new ToolResultBlock({
-      toolUseId: event.result.toolUseId,
-      status: 'success',
-      content: [new TextBlock(JSON.stringify(short))],
-    })
-  }
-}

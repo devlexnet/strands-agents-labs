@@ -14,7 +14,7 @@ from strands.vended_plugins.context_injector import ContextInjector
 from strands.vended_plugins.skills import AgentSkills
 from strands.vended_tools.read import read
 
-from trip_tools import convert_currency, get_forecast, hotels, keep_it_short, kiwi, today, transit_route, wikivoyage
+from trip_tools import convert_currency, get_forecast, today, transit_route, travel, wikivoyage
 
 TRUST = "Every price, time and place comes from a tool, with its source and when it was fetched. Never guess one. If a tool has no answer, say so."
 
@@ -31,9 +31,9 @@ def flights(model: Model) -> Agent:
     return Agent(
         name="flights",
         model=model,
-        system_prompt=f"You find flights, nothing else. Others in the team find hotels and plan the days. Report the three cheapest flights each way with price, times, flight numbers and booking link. {TRUST}",
-        tools=[kiwi()],
-        hooks=[show_call, keep_it_short],
+        system_prompt=f"You find flights, nothing else. Others in the team find hotels and plan the days. Report the three cheapest flights each way with price, times, flight numbers and the Google Flights link. {TRUST}",
+        tools=[travel("search_flights")],
+        hooks=[show_call],
         plugins=[knows_the_date()],
         callback_handler=None,
     )
@@ -43,8 +43,8 @@ def hotel_finder(model: Model) -> Agent:
     return Agent(
         name="hotels",
         model=model,
-        system_prompt=f"You find hotels, nothing else. Others in the team find flights and plan the days. Report the three best hotels for the budget with price per night, rating and link. {TRUST}",
-        tools=[hotels()],
+        system_prompt=f"You find hotels, nothing else. Others in the team find flights and plan the days. Report the three best hotels for the budget with price per night, rating and website. Compare booking sites only for your top pick. {TRUST}",
+        tools=[travel("search_hotels", "hotel_prices")],
         hooks=[show_call],
         plugins=[knows_the_date()],
         callback_handler=None,

@@ -18,6 +18,6 @@ python main.py --careful "How do I get from Vienna airport to Stephansplatz?"   
 
 The same lab in [TypeScript](../../typescript/18-routing-decider).
 
-Flights come from [Kiwi.com](https://www.kiwi.com). Hotels come from [Xotelo](https://xotelo.com), an unofficial, free API built on TripAdvisor data. Places and prices come from [Wikivoyage](https://en.wikivoyage.org) (CC BY-SA). Routes come from [Transitous](https://transitous.org/sources/), a free community service: please keep the number of runs low. None of them needs a key.
+Flights and hotels come from Google Flights and Google Hotels, through [SerpApi](https://serpapi.com). It needs a free key, set as `SERPAPI_API_KEY` (see lab 15), and a run uses about five of the 250 free searches a month. Places and prices come from [Wikivoyage](https://en.wikivoyage.org) (CC BY-SA). Routes come from [Transitous](https://transitous.org/sources/), a free community service: please keep the number of runs low. Neither of those needs a key.
 
 Uses Amazon Bedrock, with Claude Haiku 4.5 and Claude Sonnet 4.6, so AWS credentials with access to both models are required.

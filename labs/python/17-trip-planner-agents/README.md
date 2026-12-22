@@ -2,7 +2,7 @@
 
 Four agents in a graph, each with only the tools for its own job:
 
-- `flights`: searches Kiwi.com's MCP server, with the hook from lab 15 that cuts the answer down to the five cheapest flights. It can only use `search-flight`, because the server also has a tool that sends feedback to Kiwi.
+- `flights`: searches Google Flights through our travel server from lab 15. It only gets `search_flights`, and the hotel finder only gets `search_hotels` and `hotel_prices`.
 - `hotels`: the hotels MCP server from lab 15.
 - `guide`: Wikivoyage, Transitous, the forecast and the skills from lab 16.
 - `planner`: gets the three reports, converts prices with `convert_currency` (Frankfurter, the European Central Bank's rates), and returns a `TripPlan` as structured output. It's saved to `trip-plan.json`.
@@ -22,6 +22,6 @@ The shared tools are in `trip_tools.py`. At the end, each specialist's report is
 
 The same lab in [TypeScript](../../typescript/17-trip-planner-agents).
 
-Flights come from [Kiwi.com](https://www.kiwi.com). Hotels come from [Xotelo](https://xotelo.com), an unofficial, free API built on TripAdvisor data. Places and prices come from [Wikivoyage](https://en.wikivoyage.org) (CC BY-SA). Routes come from [Transitous](https://transitous.org/sources/), a free community service: please keep the number of runs low. None of them needs a key.
+Flights and hotels come from Google Flights and Google Hotels, through [SerpApi](https://serpapi.com). It needs a free key, set as `SERPAPI_API_KEY` (see lab 15), and a run uses about five of the 250 free searches a month. Places and prices come from [Wikivoyage](https://en.wikivoyage.org) (CC BY-SA). Routes come from [Transitous](https://transitous.org/sources/), a free community service: please keep the number of runs low. Neither of those needs a key.
 
 Uses Amazon Bedrock by default, so AWS credentials with model access are required. See the [root README](../../../README.md) for other providers.

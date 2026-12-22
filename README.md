@@ -118,7 +118,7 @@ make run-typescript LAB=02-weather-tool   # npm install and run
 | 12 | Structured output: a typed trip plan | [python](labs/python/12-trip-plan) | [typescript](labs/typescript/12-trip-plan) |
 | 13 | Structured output with checks: no forecast for days the forecast doesn't reach | [python](labs/python/13-validated-trip-plan) | [typescript](labs/typescript/13-validated-trip-plan) |
 | 14 | Evals: score the trip plan with code and a judge | [python](labs/python/14-eval-trip-plan) | [typescript](labs/typescript/14-eval-trip-plan) |
-| 15 | MCP: real flight prices from Kiwi.com, and a hotel server of our own | [python](labs/python/15-flight-search-mcp) | [typescript](labs/typescript/15-flight-search-mcp) |
+| 15 | MCP: a travel server of our own, with flight and hotel prices from Google through SerpApi | [python](labs/python/15-flight-search-mcp) | [typescript](labs/typescript/15-flight-search-mcp) |
 | 16 | Skills: a city guide and an airport transfer, loaded when needed | [python](labs/python/16-city-guide-skills) | [typescript](labs/typescript/16-city-guide-skills) |
 | 17 | Multi-agent: flight, hotel and guide agents in a graph, and a planner | [python](labs/python/17-trip-planner-agents) | [typescript](labs/typescript/17-trip-planner-agents) |
 | 18 | Decisions and routing: who handles a request, and on which model | [python](labs/python/18-routing-decider) | [typescript](labs/typescript/18-routing-decider) |

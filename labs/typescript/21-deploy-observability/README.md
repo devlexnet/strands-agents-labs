@@ -10,6 +10,7 @@ The agents have a `name` as well as an `id`. The graph uses the `id`, and the sp
 
 ```bash
 npm install
+export SERPAPI_API_KEY=your-key   # see lab 15
 npm start
 ```
 

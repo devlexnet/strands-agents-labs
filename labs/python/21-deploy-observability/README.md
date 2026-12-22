@@ -12,12 +12,13 @@ The trip team from lab 17, with tracing on, and a way to run it on AWS.
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+export SERPAPI_API_KEY=your-key   # see lab 15
 python main.py
 ```
 
 With `--otlp`, the spans also go to an OpenTelemetry collector at `OTEL_EXPORTER_OTLP_ENDPOINT`, like Jaeger on `http://localhost:4318`.
 
-A tool that raises an error shows as `ERROR` in the tree. A tool that answers with an error inside a normal answer, like Kiwi's `"Something went wrong."`, doesn't: the span only knows the tool answered.
+A tool that raises an error shows as `ERROR` in the tree. A tool that answers with an error inside a normal answer, like `"No hotels found."`, doesn't: the span only knows the tool answered.
 
 ## On AWS: Lambda, DynamoDB and S3
 

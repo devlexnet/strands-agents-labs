@@ -387,7 +387,7 @@ html = f"""<!DOCTYPE html>
       {flight_pills}
     </div>
     <div style="color:var(--soft);font-size:9.5px;margin-top:4px;">
-      Prices fetched {e(flight["fetched_at"][:10])} via Kiwi.com
+      Prices fetched {e(flight["fetched_at"][:10])} via Google Flights
     </div>
   </section>
 

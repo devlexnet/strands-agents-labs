@@ -1,9 +1,10 @@
 import json
+import os
 import sys
-from datetime import date, datetime, timezone
+from datetime import date
 
 import httpx
-from mcp.client.stdio import StdioServerParameters, stdio_client
+from mcp.client.stdio import StdioServerParameters, get_default_environment, stdio_client
 from strands import Agent, tool
 from strands.hooks import AfterToolCallEvent, BeforeToolCallEvent
 from strands.tools.mcp import MCPClient
@@ -17,10 +18,7 @@ DEFAULT_PROMPT = (
 SYSTEM_PROMPT = """You help people plan trips: flights, hotels and the weather.
 Every price you mention comes from a tool, with its currency and when it was fetched.
 Never guess a price. If a tool has no price, say so.
-You can't book anything. Give the user the booking link, so they can book it themselves."""
-
-# How many flights we pass on to the model. The rest is cut away by a hook, see keep_it_short.
-MAX_FLIGHTS = 5
+You can't book anything. Give the user the links you got, so they can book it themselves."""
 
 
 def today() -> str:
@@ -56,13 +54,17 @@ def get_forecast(city: str, days: int = 3) -> str:
     return json.dumps({"city": place["name"], "country": place.get("country"), **forecast})
 
 
-# Someone else's MCP server: Kiwi.com runs it, and we only need the URL. No key, no sign-up.
-# Kiwi's server also has a feedback-to-devs tool, which sends a message to Kiwi. We only let the agent search.
-kiwi = MCPClient(url="https://mcp.kiwi.com", tool_filters={"allowed": ["search-flight"]})
-
-# Our own MCP server: the client starts hotels_server.py as a process, and talks to it over stdio.
-hotels = MCPClient(
-    lambda: stdio_client(StdioServerParameters(command=sys.executable, args=["hotels_server.py"]))
+# Our own MCP server: the client starts travel_server.py as a process, and talks to it over stdio.
+# The client hands the process only a few safe environment variables, like PATH and HOME.
+# The SerpApi key isn't one of them, so we pass it on ourselves. It goes to the server, never to the model.
+travel = MCPClient(
+    lambda: stdio_client(
+        StdioServerParameters(
+            command=sys.executable,
+            args=["travel_server.py"],
+            env={**get_default_environment(), "SERPAPI_API_KEY": os.environ.get("SERPAPI_API_KEY", "")},
+        )
+    )
 )
 
 
@@ -70,52 +72,18 @@ def show_call(event: BeforeToolCallEvent) -> None:
     print(f"\n[hook] {event.tool_use['name']} called with\n{json.dumps(event.tool_use['input'], indent=2, ensure_ascii=False)}")
 
 
-def size_of(result: dict) -> int:
-    return sum(len(block.get("text", "")) for block in result["content"])
-
-
-def keep_it_short(event: AfterToolCallEvent) -> None:
-    """Kiwi's server decides how much it sends back, but we decide how much of it the model sees."""
-    before = size_of(event.result)
-    if event.tool_use["name"] == "search-flight" and event.result["status"] == "success":
-        found = json.loads(event.result["content"][0]["text"])
-        flights = sorted(found.get("itineraries", []), key=lambda flight: flight["price"])[:MAX_FLIGHTS]
-        short = {
-            "query": found.get("query"),
-            # Keep Kiwi's own error, so the model knows the search failed and didn't just find nothing.
-            **({"error": found["error"]} if found.get("error") else {}),
-            "fetched_at": datetime.now(timezone.utc).isoformat(timespec="minutes"),
-            "flights": [
-                {
-                    "price": flight["priceFormatted"],
-                    "booking_url": flight["bookingUrl"],
-                    "baggage": flight["baggage"],
-                    **{
-                        leg: {
-                            "departure": flight[leg]["departureTime"],
-                            "arrival": flight[leg]["arrivalTime"],
-                            "stops": flight[leg]["stops"],
-                            "route": " → ".join(flight[leg]["route"]),
-                            "flights": [f"{s['carrierName']} {s['flightNumber']}" for s in flight[leg]["segments"]],
-                        }
-                        for leg in ("outbound", "inbound")
-                        if flight.get(leg)
-                    },
-                }
-                for flight in flights
-            ],
-        }
-        event.result = {**event.result, "content": [{"text": json.dumps(short, ensure_ascii=False)}]}
-    print(f"[hook] {event.tool_use['name']} finished with {event.result['status']}, {before} characters", end="")
-    print(f", cut to {size_of(event.result)}" if size_of(event.result) != before else "")
+def show_result(event: AfterToolCallEvent) -> None:
+    """Our server already picks what the model sees. This hook only shows how much that is."""
+    size = sum(len(block.get("text", "")) for block in event.result["content"])
+    print(f"[hook] {event.tool_use['name']} finished with {event.result['status']}, {size} characters")
 
 
 agent = Agent(
     system_prompt=SYSTEM_PROMPT,
     # MCP clients go in the tool list next to our own tools. Strands starts them, and lists their tools.
-    tools=[get_forecast, kiwi, hotels],
+    tools=[get_forecast, travel],
     plugins=[ContextInjector(lambda context: f"<today>{today()}</today>", trigger="everyTurn")],
-    hooks=[show_call, keep_it_short],
+    hooks=[show_call, show_result],
 )
 
 print("Tools:", ", ".join(agent.tool_names))

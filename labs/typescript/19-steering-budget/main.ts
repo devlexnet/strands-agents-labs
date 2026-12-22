@@ -11,12 +11,12 @@ import {
 import { ContextInjector } from '@strands-agents/sdk/vended-plugins/context-injector'
 import { HumanInTheLoop } from '@strands-agents/sdk/vended-interventions/hitl'
 import { z } from 'zod'
-import { closeAll, convertCurrency, fetchJson, hotels, today } from './trip-tools.js'
+import { closeAll, convertCurrency, fetchJson, today, travel } from './trip-tools.js'
 
 const { proceed, deny, guide } = InterventionActions
 
 // Our rule, not the user's: what a hotel may cost for the whole stay. Like a company's travel policy.
-const HOTEL_LIMIT_NOK = 2500
+const HOTEL_LIMIT_NOK = 2000
 
 const SYSTEM_PROMPT = `You help people find and book hotels.
 Every price you mention comes from a tool, with its currency. Never guess a price.`
@@ -28,8 +28,8 @@ const bookHotel = tool({
     hotel: z.string().describe("The hotel's name."),
     checkIn: z.string().describe('The check-in date, as YYYY-MM-DD.'),
     checkOut: z.string().describe('The check-out date, as YYYY-MM-DD.'),
-    pricePerNight: z.number().describe('The price per night, from find_hotels.'),
-    currency: z.string().describe('The currency of the price, e.g. EUR.'),
+    pricePerNight: z.number().describe('The price per night, from search_hotels or hotel_prices.'),
+    currency: z.string().describe('The currency of the price, e.g. NOK.'),
   }),
   // This lab books nothing. A real agent would call a booking service here.
   callback: ({ hotel, checkIn, checkOut }) =>
@@ -132,13 +132,13 @@ async function askUser(prompt: string) {
 
 const agent = new Agent({
   systemPrompt: SYSTEM_PROMPT,
-  tools: [hotels(), convertCurrency, bookHotel],
+  tools: [travel('search_hotels', 'hotel_prices'), convertCurrency, bookHotel],
   plugins: [new ContextInjector({ renderContent: async () => `<today>${today()}</today>`, trigger: 'everyTurn' })],
   // In order: the budget is checked before a human is asked to approve the booking.
   interventions: [
     new StayInBudget(),
     new NoMadeUpPrices(),
-    new HumanInTheLoop({ allowedTools: ['find_hotels', 'convert_currency'], ask: askUser }),
+    new HumanInTheLoop({ allowedTools: ['search_hotels', 'hotel_prices', 'convert_currency'], ask: askUser }),
   ],
 })
 

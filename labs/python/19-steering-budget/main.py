@@ -9,10 +9,10 @@ from strands.interventions import Deny, Guide, InterventionHandler, Proceed
 from strands.vended_interventions.hitl import HumanInTheLoop
 from strands.vended_plugins.context_injector import ContextInjector
 
-from trip_tools import convert_currency, fetch_json, hotels, today
+from trip_tools import convert_currency, fetch_json, today, travel
 
 # Our rule, not the user's: what a hotel may cost for the whole stay. Like a company's travel policy.
-HOTEL_LIMIT_NOK = 2500
+HOTEL_LIMIT_NOK = 2000
 
 SYSTEM_PROMPT = """You help people find and book hotels.
 Every price you mention comes from a tool, with its currency. Never guess a price."""
@@ -26,8 +26,8 @@ def book_hotel(hotel: str, check_in: str, check_out: str, price_per_night: float
         hotel: The hotel's name.
         check_in: The check-in date, as YYYY-MM-DD.
         check_out: The check-out date, as YYYY-MM-DD.
-        price_per_night: The price per night, from find_hotels.
-        currency: The currency of the price, e.g. EUR.
+        price_per_night: The price per night, from search_hotels or hotel_prices.
+        currency: The currency of the price, e.g. NOK.
     """
     # This lab books nothing. A real agent would call a booking service here.
     return f"Booked {hotel} from {check_in} to {check_out}. (Not really: this lab books nothing.)"
@@ -136,14 +136,14 @@ def show_call(event: BeforeToolCallEvent) -> None:
 
 agent = Agent(
     system_prompt=SYSTEM_PROMPT,
-    tools=[hotels(), convert_currency, book_hotel],
+    tools=[travel("search_hotels", "hotel_prices"), convert_currency, book_hotel],
     plugins=[ContextInjector(lambda context: f"<today>{today()}</today>", trigger="everyTurn")],
     hooks=[show_call],
     # In order: the budget is checked before a human is asked to approve the booking.
     interventions=[
         StayInBudget(),
         NoMadeUpPrices(),
-        HumanInTheLoop(allowed_tools=["find_hotels", "convert_currency"], ask=ask_user),
+        HumanInTheLoop(allowed_tools=["search_hotels", "hotel_prices", "convert_currency"], ask=ask_user),
     ],
 )
 
