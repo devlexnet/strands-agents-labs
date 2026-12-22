@@ -24,46 +24,6 @@ function showCalls(agent: Agent) {
   return agent
 }
 
-// Three specialists. Each one has only the tools for its own job.
-export const flightClient = travel('search_flights')
-export const hotelClient = travel('search_hotels', 'hotel_prices')
-
-const flights = showCalls(
-  new Agent({
-    id: 'flights',
-    name: 'flights',
-    description: 'Finds flights with Google Flights.',
-    systemPrompt: `You find flights, nothing else. Others in the team find hotels and plan the days. Report the three cheapest flights each way with price, times, flight numbers and the Google Flights link. ${TRUST}`,
-    tools: [flightClient],
-    plugins: [knowsTheDate()],
-    printer: false,
-  }),
-)
-
-const hotelFinder = showCalls(
-  new Agent({
-    id: 'hotels',
-    name: 'hotels',
-    description: 'Finds hotels and their prices per night.',
-    systemPrompt: `You find hotels, nothing else. Others in the team find flights and plan the days. Report the three best hotels for the budget with price per night, rating and website. Compare booking sites only for your top pick. ${TRUST}`,
-    tools: [hotelClient],
-    plugins: [knowsTheDate()],
-    printer: false,
-  }),
-)
-
-const guide = showCalls(
-  new Agent({
-    id: 'guide',
-    name: 'guide',
-    description: 'Plans the days in the city, and the way from the airport.',
-    systemPrompt: `You plan what to do in the city each day, and how to get between the airport and the city centre, nothing else. Others in the team find flights and hotels. Use your skills. ${TRUST}`,
-    tools: [wikivoyage, transitRoute, getForecast, read],
-    plugins: [new AgentSkills({ skills: [new URL('./skills', import.meta.url).pathname] }), knowsTheDate()],
-    printer: false,
-  }),
-)
-
 // The planner gets the three reports, and gives back a plan we can use in code.
 const TripPlan = z.object({
   city: z.string(),
@@ -99,28 +59,78 @@ const TripPlan = z.object({
   sources: z.array(z.string()),
 })
 
-const planner = showCalls(
-  new Agent({
-    id: 'planner',
-    name: 'planner',
-    description: 'Puts the trip together.',
-    systemPrompt:
-      'You put a trip together from the reports of a flight finder, a hotel finder and a city guide. ' +
-      "Pick one flight and one hotel that fit the budget together. Convert prices into the budget's currency " +
-      "with convert_currency, and don't do the rate in your head. Use only what the reports say. If something is missing, say so.",
-    tools: [convertCurrency],
-    structuredOutputSchema: TripPlan,
-    printer: false,
-  }),
-)
+// A new team for every trip, so no agent remembers the last one. On Lambda, a warm container plans many trips.
+export function buildTeam() {
+  // Three specialists. Each one has only the tools for its own job.
+  const flightClient = travel('search_flights')
+  const hotelClient = travel('search_hotels', 'hotel_prices')
 
-// A node starts when all the nodes with an edge into it are done, so the planner waits for all three reports.
-export const graph = new Graph({
-  nodes: [flights, hotelFinder, guide, planner],
-  edges: [
-    ['flights', 'guide'],
-    ['flights', 'planner'],
-    ['hotels', 'planner'],
-    ['guide', 'planner'],
-  ],
-})
+  const flights = showCalls(
+    new Agent({
+      id: 'flights',
+      name: 'flights',
+      description: 'Finds flights with Google Flights.',
+      systemPrompt: `You find flights, nothing else. Others in the team find hotels and plan the days. Report the three cheapest flights each way with price, times, flight numbers and the Google Flights link. ${TRUST}`,
+      tools: [flightClient],
+      plugins: [knowsTheDate()],
+      printer: false,
+    }),
+  )
+
+  const hotelFinder = showCalls(
+    new Agent({
+      id: 'hotels',
+      name: 'hotels',
+      description: 'Finds hotels and their prices per night.',
+      systemPrompt: `You find hotels, nothing else. Others in the team find flights and plan the days. Report the three best hotels for the budget with price per night, rating and website. Compare booking sites only for your top pick. ${TRUST}`,
+      tools: [hotelClient],
+      plugins: [knowsTheDate()],
+      printer: false,
+    }),
+  )
+
+  const guide = showCalls(
+    new Agent({
+      id: 'guide',
+      name: 'guide',
+      description: 'Plans the days in the city, and the way from the airport.',
+      systemPrompt: `You plan what to do in the city each day, and how to get between the airport and the city centre, nothing else. Others in the team find flights and hotels. Use your skills. ${TRUST}`,
+      tools: [wikivoyage, transitRoute, getForecast, read],
+      plugins: [new AgentSkills({ skills: [new URL('./skills', import.meta.url).pathname] }), knowsTheDate()],
+      printer: false,
+    }),
+  )
+
+  const planner = showCalls(
+    new Agent({
+      id: 'planner',
+      name: 'planner',
+      description: 'Puts the trip together.',
+      systemPrompt:
+        'You put a trip together from the reports of a flight finder, a hotel finder and a city guide. ' +
+        "Pick one flight and one hotel that fit the budget together. Convert prices into the budget's currency " +
+        "with convert_currency, and don't do the rate in your head. Use only what the reports say. If something is missing, say so.",
+      tools: [convertCurrency],
+      structuredOutputSchema: TripPlan,
+      printer: false,
+    }),
+  )
+
+  // A node starts when all the nodes with an edge into it are done, so the planner waits for all three reports.
+  const graph = new Graph({
+    nodes: [flights, hotelFinder, guide, planner],
+    edges: [
+      ['flights', 'guide'],
+      ['flights', 'planner'],
+      ['hotels', 'planner'],
+      ['guide', 'planner'],
+    ],
+  })
+
+  // Stops the travel servers. Each agent with MCP tools started one.
+  const close = async () => {
+    await flightClient.disconnect()
+    await hotelClient.disconnect()
+  }
+  return { graph, close }
+}

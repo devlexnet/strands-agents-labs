@@ -4,7 +4,8 @@ import { readFile, writeFile } from 'node:fs/promises'
 
 const PRICE_LIST = (region: string) =>
   `https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/${region}/index.json`
-const CACHE = new URL('./prices.json', import.meta.url)
+// On Lambda only /tmp can be written to, so the worker points PRICES_CACHE there.
+const CACHE = process.env.PRICES_CACHE ?? new URL('./prices.json', import.meta.url)
 
 export type Usage = { inputTokens: number; outputTokens: number; cacheReadInputTokens: number; cacheWriteInputTokens: number }
 type PerMillion = Partial<Record<keyof Usage, number>>

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds deploy/build/: the code and its packages for Lambda on arm64 with Python 3.13.
-# Terraform zips that folder. Run it again after you change the code.
+# CDK zips that folder for both functions. Run it again after you change the code.
 set -euo pipefail
 cd "$(dirname "$0")"
 

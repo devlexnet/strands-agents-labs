@@ -25,6 +25,10 @@ BUCKET = os.environ["TRIPS_BUCKET"]
 s3 = boto3.client("s3")
 trips = boto3.resource("dynamodb").Table(TABLE)
 
+# The SerpApi key is in Secrets Manager, and the function's settings only say where. We read it once per container,
+# before the team starts the travel server, which gets it from our environment like on our machine.
+os.environ["SERPAPI_API_KEY"] = boto3.client("secretsmanager").get_secret_value(SecretId=os.environ["SERPAPI_SECRET_ARN"])["SecretString"]
+
 # Set up once per Lambda container, before any agent exists. The same tracing as on our machine.
 tree = TraceTree(load_prices())
 telemetry = StrandsTelemetry()
@@ -47,7 +51,7 @@ def handler(event: dict, context: object) -> None:
         result = team(trip["request"])
         plan = result.results["planner"].result.structured_output.model_dump()
 
-        # The script the sandbox agent wrote in lab 21. Here it's just code we run, no agent and no sandbox.
+        # A script the sandbox agent wrote in an earlier run of lab 21, for the team's plan. Here it's just code we run, no agent and no sandbox.
         work.mkdir(exist_ok=True)
         (work / "trip-plan.json").write_text(json.dumps(plan))
         script = Path(__file__).parent / "make_document.py"

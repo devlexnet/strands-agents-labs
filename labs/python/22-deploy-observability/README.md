@@ -22,30 +22,39 @@ A tool that raises an error shows as `ERROR` in the tree. A tool that answers wi
 
 ## On AWS: Lambda, DynamoDB and S3
 
-`deploy/` holds a design for running the team on AWS. The lab doesn't deploy it. Read the plan, and decide for yourself.
+`deploy/` holds a design for running the team on AWS, with the infrastructure in CDK, in Python like the rest of the lab. The lab doesn't deploy it. Read the template, and decide for yourself.
 
 - `api.py`: the Lambda behind a function URL with `AWS_IAM` auth. `POST /trips` writes the request to DynamoDB, starts the worker without waiting, and answers `202` with a `trip_id`. `GET /trips/<trip_id>` gives the status, the cost, and a link to the document that works for an hour.
-- `worker.py`: the Lambda that runs the team, with the same tracing. It writes the plan and the travel document to S3, and the status, tokens and cost to DynamoDB.
-- `make_document.py`: the script the agent wrote in lab 21, with one change: it reads the folder from `WORK_DIR`. Lambda has no Docker, so here it's just code we run, no agent and no sandbox.
-- `infra/`: Terraform for the table, the bucket, both functions, their roles and the function URL.
+- `worker.py`: the Lambda that runs the team, with the same tracing. It reads the SerpApi key from Secrets Manager when it starts, writes the plan and the travel document to S3, and the status, tokens and cost to DynamoDB.
+- `make_document.py`: a script the agent wrote in an earlier run of lab 21, for the team's plan, with one change: it reads the folder from `WORK_DIR`. Lambda has no Docker, so here it's just code we run, no agent and no sandbox.
+- `cdk/app.py`: the table, the bucket, the secret, both functions, their roles and the function URL.
 
 ```bash
 deploy/build.sh                    # the code and its packages for Lambda on arm64, in deploy/build/
-cd deploy/infra
-terraform init
-terraform plan                     # read it
-terraform apply                    # only if you want it, and it costs money
+cd deploy/cdk
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+npx aws-cdk synth                  # writes the CloudFormation template to cdk.out/, read it
+npx aws-cdk deploy                 # only if you want it, and it costs money. Needs `cdk bootstrap` once per account and region
 ```
 
-Calls to the function URL must be signed with SigV4, for example with [awscurl](https://github.com/okigan/awscurl):
+The SerpApi key isn't in the template or in the function's settings. CDK makes the secret with a random value, which SerpApi won't take, so put your key in it after the deploy, straight from where you keep it:
 
 ```bash
-awscurl --service lambda --region eu-north-1 -X POST "$(terraform output -raw api_url)trips" -d '{"request": "Plan a weekend in Vienna ..."}'
-awscurl --service lambda --region eu-north-1 "$(terraform output -raw api_url)trips/<trip_id>"
+op read "op://Private/SerpApi/api key" | aws secretsmanager put-secret-value --secret-id trip-planner/serpapi-api-key --secret-string file:///dev/stdin
 ```
 
-The Terraform keeps its state locally. Use a remote backend if more than one person works on it.
+A worker that's already warm keeps the old value until Lambda starts a new container.
 
-The same lab in [TypeScript](../../typescript/22-deploy-observability), without the deploy part.
+Calls to the function URL must be signed with SigV4, for example with [awscurl](https://github.com/okigan/awscurl). The URL is in the stack's outputs, as `ApiUrl`:
+
+```bash
+awscurl --service lambda --region eu-north-1 -X POST "${API_URL}trips" -d '{"request": "Plan a weekend in Vienna ..."}'
+awscurl --service lambda --region eu-north-1 "${API_URL}trips/<trip_id>"
+```
+
+`npx aws-cdk destroy` removes it again. The bucket stays, with the documents in it, until you empty and delete it yourself.
+
+The same lab in [TypeScript](../../typescript/22-deploy-observability), with the infrastructure in TypeScript.
 
 Uses Amazon Bedrock by default, so AWS credentials with model access are required. See the [root README](../../../README.md) for other providers.

@@ -9,6 +9,12 @@
     "node": ">=20"
   },
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1196.0",
+    "@aws-sdk/client-lambda": "^3.1196.0",
+    "@aws-sdk/client-s3": "^3.1196.0",
+    "@aws-sdk/client-secrets-manager": "^3.1196.0",
+    "@aws-sdk/lib-dynamodb": "^3.1196.0",
+    "@aws-sdk/s3-request-presigner": "^3.1196.0",
     "@modelcontextprotocol/client": "^2.6.0",
     "@modelcontextprotocol/server": "^2.6.0",
     "@opentelemetry/exporter-metrics-otlp-http": "^0.219.0",
@@ -22,6 +28,9 @@
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
+    "aws-cdk-lib": "^2.279.0",
+    "constructs": "^10.8.1",
+    "esbuild": "^0.28.2",
     "tsx": "^4.0.0",
     "typescript": "^5.0.0"
   }

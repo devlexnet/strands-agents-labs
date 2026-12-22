@@ -146,8 +146,9 @@ export const convertCurrency = tool({
 export const travel = (...tools: string[]) =>
   new McpClient({
     transport: new StdioClientTransport({
-      command: 'npx',
-      args: ['tsx', 'travel-server.ts'],
+      // On Lambda there's no npx and no tsx. There the server is bundled to JavaScript, and TRAVEL_SERVER says where.
+      command: process.env.TRAVEL_SERVER ? process.execPath : 'npx',
+      args: process.env.TRAVEL_SERVER ? [process.env.TRAVEL_SERVER] : ['tsx', 'travel-server.ts'],
       env: { ...getDefaultEnvironment(), SERPAPI_API_KEY: process.env.SERPAPI_API_KEY ?? '' },
     }),
     toolFilters: { allowed: tools },

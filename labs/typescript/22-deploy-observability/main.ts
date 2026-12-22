@@ -19,7 +19,8 @@ const provider = new NodeTracerProvider({
 provider.register()
 
 // The team is imported after the tracer, on purpose.
-const { DEFAULT_PROMPT, flightClient, graph, hotelClient } = await import('./team.js')
+const { DEFAULT_PROMPT, buildTeam } = await import('./team.js')
+const { graph, close } = buildTeam()
 
 const prompt = process.argv.slice(2).filter((arg) => !arg.startsWith('--')).join(' ') || DEFAULT_PROMPT
 const result = await graph.invoke(prompt)
@@ -40,5 +41,4 @@ console.log(`This trip cost $${total.toFixed(4)} to plan.`)
 const plan = result.results.find((r) => r.nodeId === 'planner')?.structuredOutput
 await writeFile('trip-plan.json', JSON.stringify(plan, null, 2))
 await provider.shutdown()
-await flightClient.disconnect()
-await hotelClient.disconnect()
+await close()
