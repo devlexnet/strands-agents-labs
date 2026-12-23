@@ -6,6 +6,7 @@ session, does its work, and saves the session again, so it doesn't matter which 
 
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 from strands import Agent
@@ -62,19 +63,22 @@ PROGRESS = {
 
 
 class SearchLimit(InterventionHandler):
-    """Searches cost money, and the free SerpApi plan has 250 a month. A trip gets a few, and then no more."""
+    """Searches cost money, and the free SerpApi plan has 250 a month for everyone. So a trip gets a few,
+    and all trips together get a few a day. When either runs out, the model hears why, and tells the user."""
 
     name = "search-limit"
 
-    def __init__(self, limit: int) -> None:
-        self.limit = limit
+    def __init__(self, store: Store, per_trip: int, per_day: int) -> None:
+        self.store, self.per_trip, self.per_day = store, per_trip, per_day
 
     def before_tool_call(self, event: BeforeToolCallEvent, **kwargs) -> Proceed | Deny:
         if event.tool_use["name"] not in ("search_flights", "search_hotels", "hotel_prices"):
             return Proceed()
         used = event.agent.state.get("searches_used") or 0
-        if used >= self.limit:
-            return Deny(reason=f"This trip has used its {self.limit} searches. Work with what you found, and tell the user.")
+        if used >= self.per_trip:
+            return Deny(reason=f"This trip has used its {self.per_trip} searches. Work with what you found, and tell the user.")
+        if not self.store.count(f"searches#{datetime.now(timezone.utc):%Y-%m-%d}", self.per_day):
+            return Deny(reason="The planner has used all its searches for today. Tell the user to come back tomorrow for new prices.")
         event.agent.state.set("searches_used", used + 1)
         return Proceed()
 
@@ -115,7 +119,10 @@ def build_agent(trip_id: str, store: Store, session: SnapshotSessionManager) -> 
         session_manager=session,
         plugins=[ContextInjector(the_trip, trigger="everyTurn")],
         hooks=[show_progress, remember_searches],
-        interventions=[KeepBookings(), SearchLimit(int(os.environ.get("SEARCHES_PER_TRIP", "8")))],
+        interventions=[
+            KeepBookings(),
+            SearchLimit(store, int(os.environ.get("SEARCHES_PER_TRIP", "8")), int(os.environ.get("SEARCHES_PER_DAY", "8"))),
+        ],
         callback_handler=None,
     )
 

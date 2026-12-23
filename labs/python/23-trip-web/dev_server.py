@@ -13,6 +13,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 os.environ.setdefault("TRIPS_PER_VISITOR_PER_DAY", "100")  # on our machine, every trip comes from the same address
+if os.environ.get("SERPAPI_REPLAY"):
+    os.environ.setdefault("SEARCHES_PER_DAY", "1000")  # saved answers cost nothing
 import api  # noqa: E402
 import planner  # noqa: E402
 from store import LocalStore  # noqa: E402

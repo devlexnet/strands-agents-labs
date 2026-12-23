@@ -4,9 +4,11 @@ The prices come from Google Flights and Google Hotels, through SerpApi. SerpApi 
 key stays in this process: the model only ever sees what our tools choose to send back.
 """
 
+import hashlib
 import json
 import logging
 import os
+import re
 from pathlib import Path
 from datetime import datetime, timezone
 
@@ -24,19 +26,28 @@ server = MCPServer(
 
 
 # For building the web page without spending searches: SERPAPI_RECORD saves each answer in a folder,
-# and SERPAPI_REPLAY answers from that folder instead of asking SerpApi. One saved answer per kind of search.
+# and SERPAPI_REPLAY answers from that folder instead of asking SerpApi. One file per route and dates.
 RECORD = os.environ.get("SERPAPI_RECORD")
 REPLAY = os.environ.get("SERPAPI_REPLAY")
 
 
 def saved_answer(params: dict) -> Path:
-    kind = "flights" if params["engine"] == "google_flights" else "hotel-prices" if "property_token" in params else "hotels"
-    return Path(RECORD or REPLAY) / f"{kind}.json"
+    if params["engine"] == "google_flights":
+        name = f"flights-{params['departure_id']}-{params['arrival_id']}-{params['outbound_date']}"
+    elif "property_token" in params:
+        token = hashlib.sha256(params["property_token"].encode()).hexdigest()[:12]
+        name = f"hotel-prices-{token}-{params['check_in_date']}-{params['check_out_date']}"
+    else:
+        name = f"hotels-{re.sub(r'[^a-z0-9]+', '-', params['q'].lower())}-{params['check_in_date']}-{params['check_out_date']}"
+    return Path(RECORD or REPLAY) / f"{name}.json"
 
 
 def serpapi(params: dict) -> dict:
     if REPLAY:
-        return json.loads(saved_answer(params).read_text())
+        saved = saved_answer(params)
+        if not saved.exists():
+            raise ToolError(f"Replay mode has no saved answer for this search ({saved.stem}), so there's nothing to show.")
+        return json.loads(saved.read_text())
     found = ask_serpapi(params)
     if RECORD:
         saved_answer(params).parent.mkdir(parents=True, exist_ok=True)
