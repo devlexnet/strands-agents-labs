@@ -490,16 +490,30 @@ function openBooked(part) {
 // ---------- Keeping the page ----------
 
 let docCss = null;
+let fontCss = null;
+
+// The downloaded page carries its fonts inside it, so it looks the same offline and asks nobody for anything.
+async function embeddedFonts() {
+  const css = await fetch("/fonts.css").then((r) => r.text());
+  let out = css;
+  for (const [, path] of css.matchAll(/url\((\/fonts\/[^)]+)\)/g)) {
+    const bytes = new Uint8Array(await fetch(path).then((r) => r.arrayBuffer()));
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    out = out.replace(path, `data:font/woff2;base64,${btoa(binary)}`);
+  }
+  return out;
+}
 
 async function download() {
   docCss ??= await fetch("/doc.css").then((r) => r.text());
+  fontCss ??= await embeddedFonts();
   const page = sheet(current?.trip, theme, false);
   const city = current?.trip?.request?.city || "trip";
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeText(city)}, your trip</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap">
-<style>body{margin:0;padding:24px 12px;background:#edf1f2}${docCss}</style></head>
+<style>${fontCss}body{margin:0;padding:24px 12px;background:#edf1f2}${docCss}</style></head>
 <body>${page.outerHTML}</body></html>`;
   const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
   const a = h("a", { href: url, download: `${city.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-trip.html` });

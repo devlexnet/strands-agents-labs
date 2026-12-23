@@ -126,6 +126,7 @@ make run-typescript LAB=02-weather-tool   # npm install and run
 | 20 | Sessions and state: one trip file that grows over many runs, with the weather it has | [python](labs/python/20-trip-file) | [typescript](labs/typescript/20-trip-file) |
 | 21 | Sandbox: the agent writes the travel document in Docker | [python](labs/python/21-travel-document-sandbox) | [typescript](labs/typescript/21-travel-document-sandbox) |
 | 22 | Tracing: the cost of every model call, and a design for Lambda, DynamoDB and S3 in CDK | [python](labs/python/22-deploy-observability) | [typescript](labs/typescript/22-deploy-observability) |
+| 23 | Human in the loop: a web app where the planner offers and you pick and book, deployed with CDK | [python](labs/python/23-trip-web) | |
 
 ## Resources
 
