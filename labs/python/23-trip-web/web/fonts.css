@@ -1,0 +1,2 @@
+/* The two typefaces. They load from Google Fonts while we build; before deploy they're served from the site itself. */
+@import url("https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400;0,600;0,700;1,400&family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap");

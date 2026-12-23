@@ -135,8 +135,11 @@ def run(store: Store, trip_id: str, event: dict) -> None:
     agent = build_agent(trip_id, store, session)
     try:
         if event["kind"] == "message":
+            offered_before = len(agent.state.get("offers") or [])
             result = agent(event["text"])
-            messages.append({"role": "agent", "text": str(result).strip(), "at": now()})
+            # The cards the agent offered in this turn go under its answer on the page.
+            offered = [offer["id"] for offer in (agent.state.get("offers") or [])[offered_before:]]
+            messages.append({"role": "agent", "text": str(result).strip(), "at": now(), "offers": offered})
         elif event["kind"] == "choose":
             # A click on a card. No model call: the page tells the trip tools directly, like the model would.
             # The call goes in the conversation, so the agent sees the pick on its next turn.
