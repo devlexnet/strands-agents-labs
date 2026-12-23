@@ -121,7 +121,7 @@ async function startTrip(text) {
   const button = $("#start-form button");
   button.disabled = true;
   $("#start-error").hidden = true;
-  const created = await api("POST", "/trips");
+  const created = await api("POST", "/trips", { currency: $("#start-currency").value });
   if (created.status !== 201) {
     $("#start-error").textContent = created.data.error;
     $("#start-error").hidden = false;
@@ -239,6 +239,21 @@ function offerCards(offer, booked) {
       }),
     ),
     locked && h("p", { class: "offer-note" }, `You booked the ${part === "hotel" ? "hotel" : `flight ${LEGS[part].toLowerCase()}`}, so these are closed.`),
+    offer.kind === "flight" && !locked && moreFlights(offer, working),
+  );
+}
+
+// More flights to pick from: the rest of this day's search costs nothing, another day costs one search.
+function moreFlights(offer, working) {
+  const noMessages = current.messagesLeft <= 0;
+  const ask = (when) => send("more", { offerId: offer.id, when });
+  return h(
+    "div",
+    { class: "more-flights" },
+    h("span", {}, "More flights:"),
+    ["earlier", "same", "later"].map((when) =>
+      h("button", { type: "button", disabled: working || noMessages, onclick: () => ask(when) }, { earlier: "Day before", same: "More this day", later: "Day after" }[when]),
+    ),
   );
 }
 
@@ -325,12 +340,22 @@ function partActions(trip, part, bookUrl, bookText, interactive) {
   );
 }
 
+const duration = (minutes) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`);
+
+// "1 h 30 min in Amsterdam", so a long wait or a night in an airport shows before anyone books.
+function stopovers(flight) {
+  if (flight.stops === 0) return "direct";
+  const stops = flight.layovers || [];
+  if (!stops.length) return `${flight.stops} stop${flight.stops > 1 ? "s" : ""}`;
+  return stops.map((stop) => `${stop.minutes ? `${duration(stop.minutes)} in ` : "stop in "}${stop.airport || stop.id}${stop.overnight ? ", overnight" : ""}`).join(", ");
+}
+
 function flightsPart(trip, interactive) {
   const legs = ["outbound", "return"].map((leg) => {
     const flight = trip?.flights?.[leg];
     if (!flight) return h("div", { class: "empty-part" }, `${LEGS[leg]}: no flight picked yet.`);
-    const stops = flight.stops === 0 ? "direct" : `${flight.stops} stop${flight.stops > 1 ? "s" : ""}`;
-    const hours = flight.durationMinutes ? `${Math.floor(flight.durationMinutes / 60)} h ${flight.durationMinutes % 60} min` : "";
+    const stops = stopovers(flight);
+    const hours = flight.durationMinutes ? `${duration(flight.durationMinutes)} in all` : "";
     return h(
       "div",
       {},

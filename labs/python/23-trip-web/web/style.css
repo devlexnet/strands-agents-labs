@@ -206,6 +206,56 @@ button.quiet:hover {
 .composer-large textarea {
   font-size: 18px;
 }
+.start-actions {
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+}
+.currency {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.currency select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+@media (max-width: 560px) {
+  .composer-large {
+    grid-template-columns: 1fr;
+  }
+  .start-actions {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+}
+.more-flights {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.more-flights button {
+  padding: 5px 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+.more-flights button:hover:not(:disabled) {
+  background: var(--white);
+  box-shadow: inset 0 0 0 1.5px var(--blue);
+}
 .composer-row {
   display: flex;
   align-items: center;

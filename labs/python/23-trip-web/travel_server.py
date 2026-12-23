@@ -128,6 +128,11 @@ def search_flights(origin: str, destination: str, date: str, adults: int = 1, cu
                     "duration_minutes": flight.get("total_duration"),
                     "route": " → ".join([leg["departure_airport"]["id"] for leg in flight["flights"]] + [flight["flights"][-1]["arrival_airport"]["id"]]),
                     "flights": [f"{leg['airline']} {leg['flight_number']}" for leg in flight["flights"]],
+                    # Where and how long the stops are, so a two-hour wait or a night in an airport isn't a surprise.
+                    "layovers": [
+                        {"airport": stop.get("name"), "id": stop.get("id"), "minutes": stop.get("duration"), "overnight": bool(stop.get("overnight"))}
+                        for stop in flight.get("layovers") or []
+                    ],
                 }
                 for flight in flights[: min(max(max_results, 1), 10)]
             ],

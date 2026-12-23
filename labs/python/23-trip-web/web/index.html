@@ -30,7 +30,23 @@
         <form id="start-form" class="composer composer-large">
           <label class="visually-hidden" for="start-text">Your trip</label>
           <textarea id="start-text" rows="3" maxlength="1000" required placeholder="From Oslo to Vienna, 8 to 10 January, one person, 6000 NOK in total."></textarea>
-          <button type="submit">Start planning</button>
+          <div class="start-actions">
+            <label class="currency">
+              <span>Prices in</span>
+              <select id="start-currency">
+                <option value="NOK">NOK, Norwegian kroner</option>
+                <option value="SEK">SEK, Swedish kronor</option>
+                <option value="DKK">DKK, Danish kroner</option>
+                <option value="EUR">EUR, euro</option>
+                <option value="GBP">GBP, pounds</option>
+                <option value="USD">USD, dollars</option>
+                <option value="CHF">CHF, Swiss francs</option>
+                <option value="PLN">PLN, złoty</option>
+                <option value="ISK">ISK, Icelandic krónur</option>
+              </select>
+            </label>
+            <button type="submit">Start planning</button>
+          </div>
         </form>
         <div class="examples" aria-label="Examples to start from">
           <button type="button" class="example">A long weekend in Vienna from Oslo, 8 to 10 January, budget 6000 NOK</button>

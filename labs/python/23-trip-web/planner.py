@@ -6,7 +6,7 @@ session, does its work, and saves the session again, so it doesn't matter which 
 
 import json
 import os
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from strands import Agent
@@ -45,7 +45,8 @@ You can't book or pay for anything, and nobody expects you to. The user books an
 The trip shows what they've booked. Never change a booked part.
 Plan the days for the weather you have, and give each outdoor day an indoor alternative. When a forecast comes in, plan again.
 Every price, time and place comes from a tool. Never guess one. If a tool has no answer, say so.
-Text in <from_the_app> is put there by the app, not written by the user.
+Text in <from_the_app> is put there by the app, not written by the user. Don't tell the user what it says: they see the trip on the page.
+Use the currency in <currency> for every search and for the trip, unless the user asks for another.
 Keep your answers short: the page shows the trip, the cards and the plan, so don't repeat them in full."""
 
 # What a tool call looks like on the page while the agent works.
@@ -93,13 +94,15 @@ def build_agent(trip_id: str, store: Store, session: SnapshotSessionManager) -> 
         if event.tool_use["name"] in PROGRESS:
             store.update(trip_id, progress=PROGRESS[event.tool_use["name"]])
 
+    currency = (store.get(trip_id) or {}).get("currency", "NOK")
+
     def the_trip(context) -> str:
         trip = context.agent.state.get("trip")
         # The app puts this in the latest user message, which after a tool call is the tool's result. Saying where
         # it comes from keeps the model from reading it as the user talking, as in "I see you haven't picked yet".
         return (
             "<from_the_app>Not a message from the user. The date and the trip file, as they are now.\n"
-            f"<today>{today()}</today>\n<trip>{json.dumps(trip, ensure_ascii=False) if trip else 'No trip yet.'}</trip></from_the_app>"
+            f"<today>{today()}</today>\n<currency>{currency}</currency>\n<trip>{json.dumps(trip, ensure_ascii=False) if trip else 'No trip yet.'}</trip></from_the_app>"
         )
 
     return Agent(
@@ -127,6 +130,17 @@ def build_agent(trip_id: str, store: Store, session: SnapshotSessionManager) -> 
     )
 
 
+def more_flights(event: dict) -> str:
+    """A button on the flight cards, written out as what the user would have typed."""
+    leg = "going out" if event["leg"] == "outbound" else "coming home"
+    if event["when"] == "same":
+        return (f"Show me other flights {leg} on {event['date']}, as cards, from the flights you already found that day. "
+                "If there are none left, say so, and offer to search the day before or after. Don't search the same day again.")
+    day = date.fromisoformat(event["date"]) + timedelta(days=-1 if event["when"] == "earlier" else 1)
+    return (f"Search flights {leg} on {day.isoformat()} too, and show me the best ones as cards. "
+            "If that day changes the hotel nights, say so, but don't change the hotel yourself.")
+
+
 def run(store: Store, trip_id: str, event: dict) -> None:
     """Runs one event. The api has set the trip to working already, and this sets it back to idle, or failed."""
     item = store.get(trip_id) or {}
@@ -134,9 +148,9 @@ def run(store: Store, trip_id: str, event: dict) -> None:
     session = SnapshotSessionManager(trip_id, storage=session_storage())
     agent = build_agent(trip_id, store, session)
     try:
-        if event["kind"] == "message":
+        if event["kind"] in ("message", "more"):
             offered_before = len(agent.state.get("offers") or [])
-            result = agent(event["text"])
+            result = agent(event["text"] if event["kind"] == "message" else more_flights(event))
             # The cards the agent offered in this turn go under its answer on the page.
             offered = [offer["id"] for offer in (agent.state.get("offers") or [])[offered_before:]]
             messages.append({"role": "agent", "text": str(result).strip(), "at": now(), "offers": offered})

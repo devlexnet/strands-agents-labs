@@ -278,12 +278,29 @@ def plan_days(tool_context: ToolContext, days: list[Day], airport_transfer: str)
     return f"Saved the plan for {len(days)} days."
 
 
+def hours(minutes: int | None) -> str:
+    if not minutes:
+        return ""
+    if minutes < 60:
+        return f"{minutes} min"
+    return f"{minutes // 60} h" + (f" {minutes % 60} min" if minutes % 60 else "")
+
+
+def stopovers(flight: dict) -> str:
+    """"1 h 30 min in Amsterdam", or "direct". A night in an airport says so."""
+    stops = flight.get("layovers") or []
+    if flight["stops"] == 0:
+        return "direct"
+    if not stops:
+        return f"{flight['stops']} stop{'s' if flight['stops'] > 1 else ''}"
+    return ", ".join(f"{hours(stop['minutes'])} in {stop['airport'] or stop['id']}{' overnight' if stop.get('overnight') else ''}".strip() for stop in stops)
+
+
 def card_for_flight(flight: dict) -> dict:
     return {
         "id": f"{flight['date']}|{'+'.join(flight['flights'])}",
         "title": ", ".join(flight["flights"]),
-        "subtitle": f"{flight['route']}, {flight['departure'][11:]} to {flight['arrival'][11:]}, "
-        + ("direct" if flight["stops"] == 0 else f"{flight['stops']} stop{'s' if flight['stops'] > 1 else ''}"),
+        "subtitle": f"{flight['route']}, {flight['departure'][11:]} to {flight['arrival'][11:]}, {stopovers(flight)}",
         "price": flight["price"],
         "currency": flight["currency"],
         "link": flight["google_flights_url"],
@@ -329,7 +346,7 @@ def offer_options(tool_context: ToolContext, kind: str, ids: list[str], leg: str
     if not cards:
         return f"None of {', '.join(unknown)} are in the searches so far. Search first."
     offers = tool_context.agent.state.get("offers") or []
-    offers.append({"id": f"offer-{len(offers) + 1}", "kind": kind, "leg": leg, "cards": cards, "at": now()})
+    offers.append({"id": f"offer-{len(offers) + 1}", "kind": kind, "leg": leg, "date": date, "cards": cards, "at": now()})
     tool_context.agent.state.set("offers", offers)
     missing = f" Not shown, since they're not in the searches: {', '.join(unknown)}." if unknown else ""
     return (
