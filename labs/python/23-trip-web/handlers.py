@@ -12,6 +12,10 @@ from store import open_store
 store = open_store()
 lambda_client = boto3.client("lambda")
 
+if os.environ.get("VISITOR_SALT_SECRET_ARN"):
+    # The salt for the visitor hashes is a secret too: with a known salt, an address could be found from its hash.
+    os.environ["VISITOR_SALT"] = boto3.client("secretsmanager").get_secret_value(SecretId=os.environ["VISITOR_SALT_SECRET_ARN"])["SecretString"]
+
 
 def send(trip_id: str, event: dict) -> None:
     lambda_client.invoke(
