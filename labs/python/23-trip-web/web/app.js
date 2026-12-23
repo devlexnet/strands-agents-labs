@@ -186,7 +186,7 @@ function draw(view) {
   $("#chat-form button").disabled = working || view.messagesLeft <= 0;
   $("#chat-text").disabled = view.messagesLeft <= 0;
 
-  if (!theme) theme = themeFor(view.trip?.request?.departDate);
+  if (!theme) theme = savedTheme() || themeFor(view.trip?.request?.departDate);
   drawStamps();
   drawSheet();
   if (firstDraw || grew) $("#messages").scrollTop = $("#messages").scrollHeight;
@@ -251,12 +251,25 @@ function drawStamps() {
     return;
   }
   for (const [key, { name }] of Object.entries(THEMES)) {
-    const stamp = h("button", { type: "button", class: "stamp", role: "radio", "aria-checked": String(key === theme), "data-theme": key, title: name, onclick: () => ((theme = key), drawStamps(), drawSheet()) });
+    const stamp = h("button", { type: "button", class: "stamp", role: "radio", "aria-checked": String(key === theme), "data-theme": key, title: name, onclick: () => pickTheme(key) });
     const art = h("span", { "aria-hidden": "true" });
     art.innerHTML = illustration(key); // our own drawing, no outside text in it
     stamp.append(art, h("span", {}, name));
     host.append(stamp);
   }
+}
+
+// The look is the visitor's choice, kept in their own browser, one per trip.
+function savedTheme() {
+  const saved = localStorage.getItem(`theme:${tripId}`);
+  return saved in THEMES ? saved : null;
+}
+
+function pickTheme(key) {
+  theme = key;
+  localStorage.setItem(`theme:${tripId}`, key);
+  drawStamps();
+  drawSheet();
 }
 
 function drawSheet() {

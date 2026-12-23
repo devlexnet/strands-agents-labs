@@ -442,10 +442,11 @@ button.quiet:hover {
 }
 .stamps {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 .stamp {
-  width: 58px;
+  width: 66px;
   height: 66px;
   padding: 5px;
   background: var(--white);
@@ -461,6 +462,7 @@ button.quiet:hover {
   font-size: 10.5px;
   font-weight: 700;
   line-height: 1;
+  white-space: nowrap;
   transition: transform 0.15s ease;
 }
 .stamp:hover {

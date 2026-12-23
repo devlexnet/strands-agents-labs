@@ -49,6 +49,47 @@
   --stamp: #f0b444;
 }
 
+[data-theme="trail"] {
+  --bg: #f4f6ee;
+  --ink: #23361f;
+  --muted: #5b6b52;
+  --accent: #d8602a;
+  --soft: #dfe8cf;
+  --line: #c3d3ad;
+  --paper-edge: #fbfcf7;
+  --stamp: #d8602a;
+}
+[data-theme="oldtown"] {
+  --bg: #f8f3f6;
+  --ink: #3a2140;
+  --muted: #74607a;
+  --accent: #b0416a;
+  --soft: #eddfe8;
+  --line: #dcc6d4;
+  --paper-edge: #fdfafc;
+  --stamp: #b0416a;
+}
+[data-theme="roadtrip"] {
+  --bg: #f1f4f6;
+  --ink: #2a2d3c;
+  --muted: #646a7c;
+  --accent: #d9a21b;
+  --soft: #dde4ea;
+  --line: #c4ced8;
+  --paper-edge: #fafbfc;
+  --stamp: #b9860c;
+}
+[data-theme="tropical"] {
+  --bg: #f1fbf7;
+  --ink: #0b3b33;
+  --muted: #4b7068;
+  --accent: #f0654f;
+  --soft: #cdeee3;
+  --line: #a6dbc9;
+  --paper-edge: #fafefc;
+  --stamp: #e0533d;
+}
+
 .sheet-inner {
   background: var(--bg);
   padding: 0 0 28px;
