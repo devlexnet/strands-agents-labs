@@ -1,0 +1,175 @@
+"""One turn on one trip: a message from the user, a click on a card, or a booking.
+
+The worker runs this, on our machine in a thread, and on AWS in a Lambda function. Every turn loads the trip's
+session, does its work, and saves the session again, so it doesn't matter which process the next turn runs in.
+"""
+
+import json
+import os
+from pathlib import Path
+
+from strands import Agent
+from strands.hooks import BeforeToolCallEvent
+from strands.interventions import Deny, InterventionHandler, Proceed
+from strands.session import SnapshotSessionManager
+from strands.storage import LocalFileStorage, S3Storage
+from strands.vended_plugins.context_injector import ContextInjector
+
+from store import Store
+from trip import (
+    KeepBookings,
+    check_forecast,
+    choose_flight,
+    choose_hotel,
+    get_trip,
+    mark_booked,
+    now,
+    offer_options,
+    plan_days,
+    remember_searches,
+    save_trip,
+    start_trip,
+    typical_weather,
+)
+from trip_tools import today, transit_route, travel, wikivoyage
+
+HERE = Path(__file__).parent
+
+SYSTEM_PROMPT = """You plan one trip with the user, in a chat on a web page. The trip file is the plan, so keep it up to date.
+Use the trip tools to change it: start_trip, choose_flight, choose_hotel, typical_weather, check_forecast and plan_days.
+When there's more than one good flight or hotel, search, then show the best two or three with offer_options, and let the user pick.
+Offer everything the user asked for in the same turn, flights and hotel both, then stop and let them click.
+Only choose for the user when they ask you to. A pick the user clicks shows up as a choose_flight or choose_hotel call that you didn't make.
+You can't book or pay for anything, and nobody expects you to. The user books and pays on the sites, and tells the page.
+The trip shows what they've booked. Never change a booked part.
+Plan the days for the weather you have, and give each outdoor day an indoor alternative. When a forecast comes in, plan again.
+Every price, time and place comes from a tool. Never guess one. If a tool has no answer, say so.
+Text in <from_the_app> is put there by the app, not written by the user.
+Keep your answers short: the page shows the trip, the cards and the plan, so don't repeat them in full."""
+
+# What a tool call looks like on the page while the agent works.
+PROGRESS = {
+    "search_flights": "Searching flights",
+    "search_hotels": "Searching hotels",
+    "hotel_prices": "Comparing booking sites",
+    "typical_weather": "Looking at the usual weather",
+    "check_forecast": "Checking the forecast",
+    "wikivoyage": "Reading the travel guide",
+    "transit_route": "Finding the way from the airport",
+    "plan_days": "Writing the day plan",
+    "offer_options": "Getting the options ready",
+}
+
+
+class SearchLimit(InterventionHandler):
+    """Searches cost money, and the free SerpApi plan has 250 a month. A trip gets a few, and then no more."""
+
+    name = "search-limit"
+
+    def __init__(self, limit: int) -> None:
+        self.limit = limit
+
+    def before_tool_call(self, event: BeforeToolCallEvent, **kwargs) -> Proceed | Deny:
+        if event.tool_use["name"] not in ("search_flights", "search_hotels", "hotel_prices"):
+            return Proceed()
+        used = event.agent.state.get("searches_used") or 0
+        if used >= self.limit:
+            return Deny(reason=f"This trip has used its {self.limit} searches. Work with what you found, and tell the user.")
+        event.agent.state.set("searches_used", used + 1)
+        return Proceed()
+
+
+def session_storage():
+    bucket = os.environ.get("TRIPS_BUCKET")
+    return S3Storage(bucket, prefix="sessions/") if bucket else LocalFileStorage(str(HERE / ".strands"))
+
+
+def build_agent(trip_id: str, store: Store, session: SnapshotSessionManager) -> Agent:
+    def show_progress(event: BeforeToolCallEvent) -> None:
+        if event.tool_use["name"] in PROGRESS:
+            store.update(trip_id, progress=PROGRESS[event.tool_use["name"]])
+
+    def the_trip(context) -> str:
+        trip = context.agent.state.get("trip")
+        # The app puts this in the latest user message, which after a tool call is the tool's result. Saying where
+        # it comes from keeps the model from reading it as the user talking, as in "I see you haven't picked yet".
+        return (
+            "<from_the_app>Not a message from the user. The date and the trip file, as they are now.\n"
+            f"<today>{today()}</today>\n<trip>{json.dumps(trip, ensure_ascii=False) if trip else 'No trip yet.'}</trip></from_the_app>"
+        )
+
+    return Agent(
+        system_prompt=SYSTEM_PROMPT,
+        tools=[
+            travel("search_flights", "search_hotels", "hotel_prices"),
+            start_trip,
+            choose_flight,
+            choose_hotel,
+            offer_options,
+            typical_weather,
+            check_forecast,
+            plan_days,
+            wikivoyage,
+            transit_route,
+        ],
+        session_manager=session,
+        plugins=[ContextInjector(the_trip, trigger="everyTurn")],
+        hooks=[show_progress, remember_searches],
+        interventions=[KeepBookings(), SearchLimit(int(os.environ.get("SEARCHES_PER_TRIP", "8")))],
+        callback_handler=None,
+    )
+
+
+def run(store: Store, trip_id: str, event: dict) -> None:
+    """Runs one event. The api has set the trip to working already, and this sets it back to idle, or failed."""
+    item = store.get(trip_id) or {}
+    messages = item.get("messages", [])
+    session = SnapshotSessionManager(trip_id, storage=session_storage())
+    agent = build_agent(trip_id, store, session)
+    try:
+        if event["kind"] == "message":
+            result = agent(event["text"])
+            messages.append({"role": "agent", "text": str(result).strip(), "at": now()})
+        elif event["kind"] == "choose":
+            # A click on a card. No model call: the page tells the trip tools directly, like the model would.
+            # The call goes in the conversation, so the agent sees the pick on its next turn.
+            offers = agent.state.get("offers") or []
+            offer = next(o for o in offers if o["id"] == event["offer_id"])
+            card = next(c for c in offer["cards"] if c["id"] == event["card_id"])
+            if offer["kind"] == "flight":
+                date, numbers = card["id"].split("|")
+                answer = agent.tool.choose_flight(leg=offer["leg"], flight_numbers=numbers.split("+"), date=date, record_direct_tool_call=True)
+            else:
+                answer = agent.tool.choose_hotel(property_token=card["id"], record_direct_tool_call=True)
+            text = answer["content"][0]["text"] if answer.get("content") else ""
+            if answer["status"] != "success" or not text.startswith("{"):
+                raise ValueError(text or "That pick didn't work.")
+            offer["picked"] = card["id"]
+            agent.state.set("offers", offers)
+            messages.append({"role": "user", "text": f"Picked {card['title']}", "at": now()})
+        elif event["kind"] == "booked":
+            mark_booked(agent, event["part"], event.get("paid"), event.get("currency"))
+            messages.append({"role": "user", "text": f"Booked the {event['part']}", "at": now()})
+        elif event["kind"] == "unbooked":
+            trip = get_trip(agent)
+            trip.get("booked", {}).pop(event["part"], None)
+            save_trip(agent, trip, f"The user cancelled the booking of the {event['part']}")
+            messages.append({"role": "user", "text": f"Cancelled the booking of the {event['part']}", "at": now()})
+        store.update(
+            trip_id,
+            status="idle",
+            progress=None,
+            messages=messages,
+            trip=agent.state.get("trip"),
+            offers=(agent.state.get("offers") or [])[-6:],
+            error=None,
+            updated_at=now(),
+        )
+    except Exception as error:
+        store.update(trip_id, status="idle", progress=None, error=str(error)[:300], updated_at=now())
+        raise
+    finally:
+        # The session manager saves after a model turn. A click or a booking has none, so we save it ourselves.
+        if event["kind"] != "message":
+            session.sync_agent(agent)
+        agent.cleanup()  # stops the travel server
