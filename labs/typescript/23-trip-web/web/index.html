@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>tripllm, a trip planner you stay in charge of</title>
+    <meta name="description" content="Plan a trip in a chat. The planner finds flights and hotels, you pick and book them yourself, and you get one page with the whole trip." />
+    <link rel="stylesheet" href="/fonts.css" />
+    <link rel="stylesheet" href="/doc.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header class="masthead">
+      <a class="wordmark" href="/" aria-label="tripllm, start again">
+        <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M3 14 25 4l-6 20-5-8-8 5z" /></svg>
+        <span>trip<b>llm</b></span>
+      </a>
+      <p class="masthead-note">The planner finds and suggests. You pick, you book, you pay.</p>
+    </header>
+
+    <main id="start" class="start" hidden>
+      <div class="start-inner">
+        <h1>Where do you want to go?</h1>
+        <p class="start-lede">
+          Tell the planner where from, where to, the dates and your budget. It finds flights and hotels with real prices, and you pick
+          between them. When you book something, you do it on the airline's or hotel's own site, and tell the planner. You end up with one
+          page with the whole trip on it, ready to print.
+        </p>
+        <form id="start-form" class="composer composer-large">
+          <label class="visually-hidden" for="start-text">Your trip</label>
+          <textarea id="start-text" rows="3" maxlength="1000" required placeholder="From Oslo to Vienna, 8 to 10 January, one person, 6000 NOK in total."></textarea>
+          <div class="start-actions">
+            <label class="currency">
+              <span>Prices in</span>
+              <select id="start-currency">
+                <option value="NOK">NOK, Norwegian kroner</option>
+                <option value="SEK">SEK, Swedish kronor</option>
+                <option value="DKK">DKK, Danish kroner</option>
+                <option value="EUR">EUR, euro</option>
+                <option value="GBP">GBP, pounds</option>
+                <option value="USD">USD, dollars</option>
+                <option value="CHF">CHF, Swiss francs</option>
+                <option value="PLN">PLN, złoty</option>
+                <option value="ISK">ISK, Icelandic krónur</option>
+              </select>
+            </label>
+            <button type="submit">Start planning</button>
+          </div>
+        </form>
+        <div class="examples" aria-label="Examples to start from">
+          <button type="button" class="example">A long weekend in Vienna from Oslo, 8 to 10 January, budget 6000 NOK</button>
+          <button type="button" class="example">Two of us, Bergen to Lisbon in May, five nights, about 15000 NOK</button>
+          <button type="button" class="example">Stockholm to Rome for a week in October, as cheap as it gets</button>
+        </div>
+        <p id="start-error" class="notice" role="alert" hidden></p>
+        <p class="privacy">
+          Without signing in, you get one trip a day. A trip is kept for 7 days, and anyone with its link can see it. To count trips, we
+          keep a scrambled form of your address for one day, never the address itself.
+        </p>
+      </div>
+    </main>
+
+    <div id="planner" class="planner" hidden>
+      <nav class="switch" aria-label="Show">
+        <button type="button" data-pane="chat" aria-pressed="true">Chat</button>
+        <button type="button" data-pane="trip" aria-pressed="false">Trip</button>
+      </nav>
+
+      <section class="chat" aria-label="Chat with the planner">
+        <ol id="messages" class="messages" aria-live="polite"></ol>
+        <p id="chat-error" class="notice" role="alert" hidden></p>
+        <div id="actions" class="actions" aria-label="Next steps"></div>
+        <form id="chat-form" class="composer">
+          <label class="visually-hidden" for="chat-text">Message to the planner</label>
+          <textarea id="chat-text" rows="2" maxlength="1000" placeholder="Ask for changes, the weather, a plan for the days…"></textarea>
+          <div class="composer-row">
+            <span id="messages-left" class="messages-left"></span>
+            <button type="submit">Send</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="sheet-wrap" aria-label="Your trip">
+        <div class="sheet-tools">
+          <div class="stamps" role="radiogroup" aria-label="Look of the trip page"></div>
+          <div class="sheet-actions">
+            <button type="button" id="download">Download page</button>
+            <button type="button" id="print">Print or save as PDF</button>
+          </div>
+        </div>
+        <div id="sheet-host"></div>
+      </section>
+    </div>
+
+    <dialog id="booked-dialog" class="booked-dialog">
+      <form method="dialog" id="booked-form">
+        <h2 id="booked-title">You booked it</h2>
+        <p>The planner never books or pays. Tell it what you paid, and it keeps the budget right. You can leave the amount empty.</p>
+        <label for="booked-paid">What you paid</label>
+        <div class="paid-row">
+          <input id="booked-paid" type="number" min="0" step="1" inputmode="decimal" />
+          <span id="booked-currency"></span>
+        </div>
+        <div class="dialog-actions">
+          <button value="cancel" type="submit" class="quiet">Cancel</button>
+          <button value="save" type="submit">Mark as booked</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>
