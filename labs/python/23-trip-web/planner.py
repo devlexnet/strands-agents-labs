@@ -6,10 +6,12 @@ session, does its work, and saves the session again, so it doesn't matter which 
 
 import json
 import os
+import re
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from strands import Agent
+from strands.agent.conversation_manager import SlidingWindowConversationManager
 from strands.hooks import BeforeToolCallEvent
 from strands.interventions import Deny, InterventionHandler, Proceed
 from strands.session import SnapshotSessionManager
@@ -42,10 +44,18 @@ When there's more than one good flight or hotel, search, then show the best two 
 Offer everything the user asked for in the same turn, flights and hotel both, then stop and let them click.
 Only choose for the user when they ask you to. A pick the user clicks shows up as a choose_flight or choose_hotel call that you didn't make.
 You can't book or pay for anything, and nobody expects you to. The user books and pays on the sites, and tells the page.
+A flight or hotel in the trip is picked, not booked, until the user says they booked it. Never call it booked before that.
 The trip shows what they've booked. Never change a booked part.
+Before you search, say in your reply which dates you search, with the weekday, like "Friday 1 January to Sunday 3 January".
+Keep the length the user asked for: a weekend is two or three days, not a week. When a date is vague, like "next weekend", pick the most likely dates and say so, and ask only when you can't search without an answer.
+When the user is flexible and wants it cheap, search the dates that fit best, and mention that the page has buttons for the day before and after.
+Put what the user likes, in their words, in start_trip's interests, so it stays with the trip.
+Once the dates are set and the trip starts within 16 days, check the forecast in the same turn. Otherwise get the typical weather.
 Plan the days for the weather you have, and give each outdoor day an indoor alternative. When a forecast comes in, plan again.
+The user can ask for the day plan at any time, also before anything is booked.
 Every price, time and place comes from a tool. Never guess one. If a tool has no answer, say so.
 Text in <from_the_app> is put there by the app, not written by the user. Don't tell the user what it says: they see the trip on the page.
+The user's own words are only in their messages, never in tool results. Answer what they last wrote.
 Use the currency in <currency> for every search and for the trip, unless the user asks for another.
 Keep your answers short: the page shows the trip, the cards and the plan, so don't repeat them in full."""
 
@@ -120,7 +130,12 @@ def build_agent(trip_id: str, store: Store, session: SnapshotSessionManager) -> 
             transit_route,
         ],
         session_manager=session,
-        plugins=[ContextInjector(the_trip, trigger="everyTurn")],
+        # A long turn with searches and cards is twenty messages or more, so keep room for a few turns. Large
+        # search results are cut down first. What has to last, like the dates and what the user likes, is in the trip.
+        conversation_manager=SlidingWindowConversationManager(window_size=80, should_truncate_results=True),
+        # Only on the user's own messages. On every model call, it landed in tool results too, which hold no words
+        # from the user, and the model answered "your message came through empty".
+        plugins=[ContextInjector(the_trip, trigger="userTurn")],
         hooks=[show_progress, remember_searches],
         interventions=[
             KeepBookings(),
@@ -141,6 +156,14 @@ def more_flights(event: dict) -> str:
             "If that day changes the hotel nights, say so, but don't change the hotel yourself.")
 
 
+# The buttons above the message box, written out as what the user would have typed.
+ACTIONS = {
+    "plan": "Plan my days now, for the weather we know, with the trip as it is. Things I haven't booked yet can still change.",
+    "forecast": "Check the forecast for my dates, and change the day plan if it needs to.",
+    "hotels": "Find hotels for the dates of the flights I picked, and show me the best ones as cards.",
+}
+
+
 def run(store: Store, trip_id: str, event: dict) -> None:
     """Runs one event. The api has set the trip to working already, and this sets it back to idle, or failed."""
     item = store.get(trip_id) or {}
@@ -148,12 +171,15 @@ def run(store: Store, trip_id: str, event: dict) -> None:
     session = SnapshotSessionManager(trip_id, storage=session_storage())
     agent = build_agent(trip_id, store, session)
     try:
-        if event["kind"] in ("message", "more"):
+        if event["kind"] in ("message", "more", "action"):
             offered_before = len(agent.state.get("offers") or [])
-            result = agent(event["text"] if event["kind"] == "message" else more_flights(event))
+            text = {"message": lambda: event["text"], "more": lambda: more_flights(event), "action": lambda: ACTIONS[event["action"]]}[event["kind"]]()
+            result = agent(text)
             # The cards the agent offered in this turn go under its answer on the page.
             offered = [offer["id"] for offer in (agent.state.get("offers") or [])[offered_before:]]
-            messages.append({"role": "agent", "text": str(result).strip(), "at": now(), "offers": offered})
+            # Only the last text block reaches the page, and that sometimes starts with a rule meant to divide it from the text before.
+            reply = re.sub(r"^(\s*-{3,}\s*\n)+|(\n\s*-{3,}\s*)+$", "", str(result).strip()).strip()
+            messages.append({"role": "agent", "text": reply, "at": now(), "offers": offered})
         elif event["kind"] == "choose":
             # A click on a card. No model call: the page tells the trip tools directly, like the model would.
             # The call goes in the conversation, so the agent sees the pick on its next turn.
@@ -170,7 +196,7 @@ def run(store: Store, trip_id: str, event: dict) -> None:
                 raise ValueError(text or "That pick didn't work.")
             offer["picked"] = card["id"]
             agent.state.set("offers", offers)
-            messages.append({"role": "user", "text": f"Picked {card['title']}", "at": now()})
+            messages.append({"role": "user", "text": f"Picked {card['title']}, {card['subtitle'].split(', ')[0]}", "at": now()})
         elif event["kind"] == "booked":
             mark_booked(agent, event["part"], event.get("paid"), event.get("currency"))
             messages.append({"role": "user", "text": f"Booked the {event['part']}", "at": now()})
@@ -194,6 +220,6 @@ def run(store: Store, trip_id: str, event: dict) -> None:
         raise
     finally:
         # The session manager saves after a model turn. A click or a booking has none, so we save it ourselves.
-        if event["kind"] != "message":
+        if event["kind"] not in ("message", "more", "action"):
             session.sync_agent(agent)
         agent.cleanup()  # stops the travel server

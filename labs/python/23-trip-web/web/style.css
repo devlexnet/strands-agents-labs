@@ -361,13 +361,52 @@ button.quiet:hover {
   color: var(--red);
   margin-bottom: 2px;
 }
-.progress {
-  margin: 0 20px 10px;
-  font-size: 14px;
-  color: var(--muted);
+.message-working {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  background: var(--white);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  border-left: 4px solid var(--red);
+}
+.working-line {
   display: flex;
   align-items: center;
   gap: 10px;
+  font-weight: 600;
+}
+.working-time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+.working-hint {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.chat[aria-busy="true"] .card:not(.card-picked) {
+  opacity: 0.55;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 20px 8px;
+}
+.actions:empty {
+  display: none;
+}
+.actions button {
+  padding: 6px 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  background: var(--white);
+  color: var(--blue);
+  box-shadow: inset 0 0 0 1.5px var(--blue);
+}
+.actions button:hover:not(:disabled) {
+  background: var(--blue);
+  color: var(--white);
 }
 .progress-dot {
   width: 10px;
