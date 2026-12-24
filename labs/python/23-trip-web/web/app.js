@@ -1,7 +1,7 @@
 // tripllm in the browser. The page holds no state of its own: it asks the api for the trip and draws what it gets.
 // Everything the planner writes, and everything that comes from Google, is put on the page as text, never as HTML.
 
-import { THEMES, illustration, themeFor, weatherIcon } from "./art.js";
+import { THEMES, illustration, planIcon, themeFor, weatherIcon } from "./art.js";
 
 const $ = (selector) => document.querySelector(selector);
 const POLL_MS = 2500;
@@ -454,39 +454,137 @@ function hotelPart(trip, interactive) {
   );
 }
 
+// ---------- The day plan ----------
+
+const KINDS = { travel: "Getting there", hotel: "The hotel", sight: "To see", food: "Food and drink", free: "Free time" };
+const degrees = (celsius) => `${Math.round(celsius) || 0}°`.replace("-", "−");
+const sentence = (text) => text.charAt(0).toUpperCase() + text.slice(1).replace(/\.$/, "");
+
+// Cuts a line in two at the first of the separators that isn't inside brackets.
+function cut(text, separators) {
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "(") depth++;
+    else if (text[i] === ")") depth = Math.max(0, depth - 1);
+    const separator = i > 0 && !depth && separators.find((s) => text.startsWith(s, i));
+    if (separator) return [text.slice(0, i).trim(), text.slice(i + separator.length).trim()];
+  }
+  return [text, ""];
+}
+
+const looksLikePrice = (text) => text.length <= 32 && (/\bfree\b/i.test(text) || /\d\s?(?:[A-Z]{3}\b|kr\b|[€$£])|[€$£]\s?\d/.test(text));
+
+// The first match wins, so "Lunch by the bus station" is a meal, and "Bus to the museum" is travel.
+const KIND_WORDS = [
+  ["food", /\b(breakfast|brunch|lunch|dinner|supper|coffee|caf[eé]|kaffeehaus|restaurant|food|eat|drinks?|bar)\b/i],
+  ["travel", /\b(depart|arrive|land|fly|flight|airport|bus|train|tram|metro|subway|taxi|ferry|transfer|head (to|back)|make your way)\b/i],
+  ["hotel", /\b(check[- ]?(in|out)|hotel|hostel|bags|luggage)\b/i],
+  ["sight", /\b(tour|museum|gallery|cathedral|church|castle|palace|concert|opera)\b/i],
+  ["free", /\b(stroll|walk|wander|leisure|free time|relax|rest|shop(ping)?|browse)\b/i],
+];
+const kindOf = (title) => KIND_WORDS.find(([, words]) => words.test(title))?.[0] || "sight";
+
+// A plan from before the plan had fields is lines of text, like "~09:00 Oslo City Hall (Free) — murals and the Nobel hall".
+// This takes such a line apart as well as it can: the time, the name, the price, and the rest as the detail.
+function itemFromText(line) {
+  const timed = line.match(/^\s*(~|ca\.?\s*|about\s+|around\s+)?(\d{1,2})[:.](\d{2})(?:\s*[–—-]\s*(\d{1,2})[:.](\d{2}))?\s*[:,]?\s+(.+)$/i);
+  const clock = (hour, minute) => `${hour.padStart(2, "0")}:${minute}`;
+  const time = timed ? `${timed[1] ? "~" : ""}${clock(timed[2], timed[3])}${timed[4] ? `–${clock(timed[4], timed[5])}` : ""}` : "";
+  let [title, about] = cut(timed ? timed[6] : line.trim(), [" — ", " – ", " - "]);
+  const notes = [];
+  if (title.length > 44) {
+    const [first, rest] = cut(title, [", ", "; "]);
+    if (rest) [title, notes[0]] = [first, rest];
+  }
+  let price = "";
+  const bracket = title.match(/^(.+?)\s*\(([^()]+)\)$/);
+  if (bracket) {
+    title = bracket[1];
+    if (looksLikePrice(bracket[2])) price = bracket[2];
+    else notes.unshift(bracket[2]);
+  }
+  if (about) notes.push(about);
+  return { time, title, detail: notes.map(sentence).join(". "), price, kind: kindOf(title) };
+}
+
+function planItem(item) {
+  if (typeof item === "string") return itemFromText(item);
+  const title = String(item?.title || "");
+  return { time: String(item?.time || "").trim(), title, detail: String(item?.detail || ""), price: String(item?.price || ""), kind: Object.hasOwn(KINDS, item?.kind) ? item.kind : kindOf(title) };
+}
+
+// The weather for a day is the forecast if we have it, or else what that date usually has. Both are numbers from Open-Meteo.
+function dayWeather(forecast, typical) {
+  const known = forecast || typical;
+  if (!known) return null;
+  const wet = forecast ? forecast.rainChance >= 40 : typical.wetDays >= 0.4;
+  const snowy = forecast ? forecast.snowCm > 0 || (wet && forecast.highC <= 1) : typical.snowDays >= 0.4;
+  const words = forecast
+    ? `Forecast${forecast.rainChance ? `, ${Math.round(forecast.rainChance)}% ${snowy || forecast.highC <= 1 ? "snow" : "rain"}` : ""}`
+    : `Usually ${snowy ? "snow" : wet ? "rain" : "dry"}`;
+  const icon = h("span");
+  icon.innerHTML = weatherIcon({ wetDays: wet ? 1 : 0, snowDays: snowy ? 1 : 0 }); // our own drawing
+  return h(
+    "div",
+    { class: "day-sky", role: "img", "aria-label": `${words}. High ${degrees(known.highC)}, low ${degrees(known.lowC)}.` },
+    h("div", { class: "day-temp" }, icon.firstElementChild, h("b", {}, degrees(known.highC)), h("span", {}, `/ ${degrees(known.lowC)}`)),
+    h("small", {}, words),
+  );
+}
+
+function planRow(item) {
+  const flight = item.kind === "travel" && /\b(fly|flight|depart|arrive|land|take[- ]?off)\b/i.test(item.title);
+  const mark = h("span", { class: "item-mark", title: KINDS[item.kind] });
+  mark.innerHTML = planIcon(flight ? "flight" : item.kind); // our own drawing
+  const [start, end] = item.time.split(/\s*[–—-]\s*/);
+  return h(
+    "li",
+    { class: `item item-${item.kind}` },
+    h("div", { class: "item-time" }, start && h("time", {}, start), end && h("small", {}, `–${end}`)),
+    mark,
+    h(
+      "div",
+      { class: "item-body" },
+      h("div", { class: "item-top" }, h("span", { class: "item-title" }, item.title), item.price && h("span", { class: `item-price${/^free\b/i.test(item.price) ? " item-price-free" : ""}` }, item.price)),
+      item.detail && h("p", { class: "item-detail" }, item.detail),
+    ),
+  );
+}
+
 function daysPart(trip) {
-  const days = trip?.days;
-  if (!days?.length) return h("section", { class: "part-days" }, h("h3", {}, "Day by day"), h("div", { class: "empty-part" }, "Ask the planner to plan the days, and they show up here."));
+  if (!trip?.days?.length) return h("section", { class: "part-days" }, h("h3", {}, "Day by day"), h("div", { class: "empty-part" }, "Ask the planner to plan the days, and they show up here."));
+  const days = trip.days.map((d) => ({ ...d, items: (d.plan || []).map(planItem), instead: d.ifBadWeather || [] }));
   const forecast = Object.fromEntries((trip.weather?.forecast?.days || []).map((d) => [d.date, d]));
   const typical = Object.fromEntries((trip.weather?.typical?.days || []).map((d) => [d.date, d]));
+  // On paper the days share one A4 page with the rest. Long days leave their details out there, so it stays one page.
+  // More than three days stand closer, four or five across, without their bad-weather plans.
+  const lines = (d) => d.items.reduce((sum, item) => sum + 1 + Math.ceil(item.detail.length / 42), 0) + d.instead.reduce((sum, text) => sum + Math.ceil(text.length / 42), 0);
+  const tight = days.length > 3 || Math.max(...days.map(lines)) > 22;
+  const across = days.length <= 3 ? 3 : days.length <= 5 ? days.length : Math.min(5, Math.ceil(days.length / 2));
   return h(
     "section",
     { class: "part-days" },
     h("h3", {}, "Day by day"),
     h(
       "ol",
-      { class: "days" },
+      { class: `days${tight ? " days-tight" : ""}${days.length > 3 ? " days-many" : ""}`, style: `--across:${across}` },
       days.map((d) => {
-        const icon = h("span");
-        icon.innerHTML = weatherIcon(forecast[d.date] ? { wetDays: (forecast[d.date].rainChance || 0) / 100, snowDays: forecast[d.date].snowCm > 0 ? 1 : 0 } : typical[d.date]);
+        const weather = dayWeather(forecast[d.date], typical[d.date]);
+        const rain = h("span");
+        rain.innerHTML = weatherIcon({ wetDays: 1 }); // our own drawing
         return h(
           "li",
           { class: "day" },
-          h("div", { class: "day-date" }, h("b", {}, day(d.date, { day: "numeric" })), h("span", {}, day(d.date, { weekday: "short" })), icon.firstElementChild),
           h(
             "div",
-            {},
-            d.weather && h("p", { class: "day-weather" }, d.weather),
-            h(
-              "ul",
-              { class: "day-plan" },
-              (d.plan || []).map((item) => {
-                const time = item.match(/^(\d{1,2}[:.]\d{2})\s+(.*)$/);
-                return h("li", {}, h("time", {}, time ? time[1] : ""), h("span", {}, time ? time[2] : item));
-              }),
-            ),
-            d.ifBadWeather?.length && h("p", { class: "rainy" }, h("b", {}, "If the weather turns: "), d.ifBadWeather.join(" ")),
+            { class: "day-head" },
+            h("div", { class: "day-leaf" }, h("b", {}, day(d.date, { day: "numeric" })), h("span", {}, day(d.date, { month: "short" }))),
+            h("div", { class: "day-name" }, h("b", {}, day(d.date, { weekday: "long" })), d.title && h("span", {}, d.title)),
+            weather,
           ),
+          !weather && d.weather && h("p", { class: "day-weather" }, d.weather),
+          h("ol", { class: "plan" }, d.items.map(planRow)),
+          d.instead.length > 0 && h("aside", { class: "rainy" }, h("div", { class: "rainy-title" }, rain.firstElementChild, "If the weather turns"), h("ul", {}, d.instead.map((text) => h("li", {}, text)))),
         );
       }),
     ),
@@ -504,7 +602,7 @@ function weatherPart(trip) {
     h(
       "div",
       { class: "temps" },
-      source.days.map((d) => h("div", { class: "temp" }, h("b", {}, `${Math.round(d.highC)}°`), `${day(d.date, { weekday: "short" })}, low ${Math.round(d.lowC)}°`)),
+      source.days.map((d) => h("div", { class: "temp" }, h("b", {}, degrees(d.highC)), `${day(d.date, { weekday: "short" })}, low ${degrees(d.lowC)}`)),
     ),
     h("p", { class: "source" }, weather.forecast ? `${source.source}, ${found(source.fetchedAt)}` : `${source.source}. Ask for the forecast closer to the trip.`),
   );

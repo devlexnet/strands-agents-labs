@@ -78,6 +78,7 @@
   --line: #c4ced8;
   --paper-edge: #fafbfc;
   --stamp: #b9860c;
+  --on-accent: #2a2d3c; /* the yellow is too light to carry a light sign */
 }
 [data-theme="tropical"] {
   --bg: #f1fbf7;
@@ -355,73 +356,265 @@
   border-bottom: 1px dotted var(--line);
 }
 
-/* Day by day */
+/* Day by day: every day opens with its date and its weather, and then runs down a line, with the time beside each thing.
+   The sign on the line says what a thing is. What you came to see is filled in, meals are soft, and travel is an outline. */
 .days {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 18px;
+  gap: 28px;
 }
 .day {
+  min-width: 0;
+}
+.day-head {
   display: grid;
-  grid-template-columns: 62px 1fr;
-  gap: 4px 14px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 10px;
+  margin-bottom: 8px;
+  border-bottom: 2px solid var(--line);
 }
-.day-date {
-  font-family: var(--display);
-  font-stretch: 80%;
-  line-height: 1;
+.day-leaf {
+  width: 46px;
+  padding: 6px 0 5px;
+  border-radius: 6px;
+  background: var(--soft);
   text-align: center;
-  border-right: 2px solid var(--line);
-  padding-right: 12px;
+  font-family: var(--display);
+  line-height: 1;
 }
-.day-date b {
+.day-leaf b {
   display: block;
-  font-size: 34px;
+  font-size: 25px;
   font-weight: 800;
+  font-stretch: 80%;
 }
-.day-date span {
+.day-leaf span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.day-name {
+  min-width: 0;
+}
+.day-name b {
+  display: block;
+  font-family: var(--display);
+  font-size: 19px;
+  font-weight: 700;
+  font-stretch: 90%;
+  line-height: 1.15;
+}
+.day-name span {
+  display: block;
+  margin-top: 1px;
+  font-size: 13.5px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+.day-sky {
+  text-align: right;
+  line-height: 1.2;
+}
+.day-temp {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
   font-size: 13px;
   color: var(--muted);
+  white-space: nowrap;
 }
-.day-date svg {
-  width: 28px;
-  height: 28px;
-  margin-top: 6px;
+.day-temp svg {
+  width: 22px;
+  height: 22px;
+  margin-right: 1px;
   color: var(--accent);
 }
-.day-plan {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  font-size: 14.5px;
+.day-temp b {
+  font-family: var(--display);
+  font-size: 19px;
+  font-stretch: 85%;
+  color: var(--ink);
 }
-.day-plan li {
-  display: grid;
-  grid-template-columns: 46px 1fr;
-  gap: 8px;
-  padding: 2px 0;
-}
-.day-plan time {
+.day-sky small {
+  display: block;
+  font-size: 12px;
   color: var(--muted);
-  font-size: 13.5px;
-  padding-top: 1px;
+  white-space: nowrap;
 }
 .day-weather {
   font-size: 13px;
   color: var(--muted);
-  margin-bottom: 4px !important;
+  margin-bottom: 6px !important;
 }
-.rainy {
-  margin-top: 8px !important;
+.plan {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.item {
+  --time: 42px;
+  --mark: 24px;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--time) var(--mark) minmax(0, 1fr);
+  gap: 0 9px;
+  align-items: start;
+  padding: 5px 0;
+}
+/* The line the day runs down. It starts at the first sign and stops at the last. */
+.item::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--time) + 9px + var(--mark) / 2 - 1px);
+  width: 2px;
+  background: var(--line);
+}
+.item:first-child::before {
+  top: 14px;
+}
+.item:last-child::before {
+  bottom: auto;
+  height: 14px;
+}
+.item:first-child:last-child::before {
+  display: none;
+}
+.item-time {
+  font-family: var(--display);
+  font-stretch: 85%;
+  line-height: var(--mark);
+  text-align: right;
+}
+.item-time time {
+  display: block;
   font-size: 14px;
-  padding: 8px 12px;
-  background: var(--soft);
-  border-radius: 6px;
+  font-weight: 700;
 }
-.rainy b {
+.item-time small {
+  display: block;
+  white-space: nowrap;
+  margin-top: -5px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--muted);
+}
+.item-mark {
+  position: relative;
+  box-sizing: border-box;
+  width: var(--mark);
+  height: var(--mark);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--muted);
+  background: var(--bg);
+  color: var(--muted);
+}
+.item-mark svg {
+  width: 64%;
+  height: 64%;
+}
+.item-sight .item-mark {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent, var(--bg));
+}
+.item-food .item-mark,
+.item-hotel .item-mark {
+  border-color: var(--soft);
+  background: var(--soft);
   color: var(--ink);
+}
+.item-free .item-mark {
+  border-style: dashed;
+}
+.item-body {
+  padding-top: 2px;
+}
+.item-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 10px;
+}
+.item-title {
+  flex: 1 1 55%;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.item-travel .item-title,
+.item-hotel .item-title,
+.item-free .item-title {
+  font-weight: 500;
+}
+.item-price {
+  font-family: var(--display);
+  font-stretch: 90%;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 18px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--soft);
+}
+.item-price-free {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  color: var(--muted);
+}
+.item-detail {
+  margin-top: 1px !important;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+/* What to do instead in bad weather: set apart from the day, and smaller. */
+.rainy {
+  margin-top: 10px;
+  padding: 9px 12px 10px;
+  border-radius: 6px;
+  background: var(--soft);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.rainy-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--display);
+  font-stretch: 90%;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.rainy-title svg {
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+}
+.rainy ul {
+  list-style: disc;
+  margin: 4px 0 0;
+  padding-left: 17px;
+}
+.rainy li + li {
+  margin-top: 2px;
+}
+.rainy li::marker {
+  color: var(--accent);
 }
 
 /* Weather and money on the side */
@@ -638,9 +831,10 @@
   .stub-detail,
   .stub-leg,
   .keycard-meta,
-  .day-plan,
-  .day-plan time,
-  .rainy,
+  .sites,
+  .item-title,
+  .item-time time,
+  .day-name span,
   .day-weather,
   .money-rows,
   .transfer,
@@ -661,30 +855,138 @@
     font-size: 15px;
   }
   .days {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(var(--across, 3), minmax(0, 1fr));
+    gap: 12px 16px;
   }
   .day {
-    grid-template-columns: 34px 1fr;
-    gap: 2px 8px;
+    break-inside: avoid;
   }
-  .day-date {
-    padding-right: 6px;
+  .day-head {
+    gap: 7px;
+    padding-bottom: 5px;
+    margin-bottom: 4px;
+    border-bottom-width: 1.5px;
   }
-  .day-date b {
-    font-size: 22px;
+  .day-leaf {
+    width: 28px;
+    padding: 3px 0;
+    border-radius: 4px;
   }
-  .day-date svg {
-    width: 18px;
-    height: 18px;
+  .day-leaf b {
+    font-size: 15px;
   }
-  .day-plan li {
-    grid-template-columns: 30px 1fr;
-    gap: 4px;
-    padding: 0;
+  .day-leaf span,
+  .day-sky small,
+  .day-temp,
+  .item-time small,
+  .item-price,
+  .item-detail,
+  .rainy {
+    font-size: 8px;
+  }
+  .day-name b,
+  .day-temp b {
+    font-size: 12.5px;
+  }
+  .day-temp svg {
+    width: 13px;
+    height: 13px;
+  }
+  .item {
+    --time: 25px;
+    --mark: 13px;
+    gap: 0 5px;
+    padding: 1.5px 0;
+  }
+  .item::before {
+    left: calc(var(--time) + 5px + var(--mark) / 2 - 0.5px);
+    width: 1px;
+  }
+  .item:first-child::before {
+    top: 8px;
+  }
+  .item:last-child::before {
+    height: 8px;
+  }
+  .item-mark {
+    border-width: 1px;
+  }
+  .item-body {
+    padding-top: 0;
+  }
+  .item-title,
+  .item-time,
+  .item-price {
+    line-height: 13px;
+  }
+  .item-time small {
+    margin-top: -2px;
+    line-height: 1.2;
+  }
+  .item-price {
+    padding: 0 4px;
+    border-radius: 3px;
+  }
+  .item-detail {
+    margin-top: 0 !important;
+    line-height: 1.3;
+  }
+  /* A long plan keeps its times, names and prices on paper, and leaves the details on the screen. */
+  .days-tight .item-detail {
+    display: none;
   }
   .rainy {
-    padding: 5px 8px;
+    margin-top: 5px;
+    padding: 4px 7px 5px;
+    line-height: 1.3;
+  }
+  .rainy-title {
+    font-size: 9px;
+    gap: 4px;
+  }
+  .rainy-title svg {
+    width: 11px;
+    height: 11px;
+  }
+  .rainy ul {
+    margin-top: 1px;
+    padding-left: 11px;
+  }
+  .rainy li + li {
+    margin-top: 0;
+  }
+  /* More than three days stand in narrower columns: the weather goes under the weekday, and the price after the name. */
+  .days-many {
+    gap: 10px 12px;
+  }
+  .days-many .day-head {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 7px;
+  }
+  .days-many .day-leaf {
+    grid-row: span 2;
+  }
+  .days-many .day-sky {
+    text-align: left;
+  }
+  .days-many .day-temp {
+    justify-content: flex-start;
+  }
+  .days-many .day-sky small,
+  .days-many .day-name span,
+  .days-many .rainy {
+    display: none;
+  }
+  .days-many .item-top {
+    display: block;
+  }
+  .days-many .item-price {
+    margin-left: 3px;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--muted);
+    white-space: nowrap;
   }
   .temp b {
     font-size: 15px;
