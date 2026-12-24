@@ -1,0 +1,697 @@
+/* The app around the trip page: the start, the chat with its cards, and the tools above the page. */
+
+:root {
+  --paper: #edf1f2;
+  --ink: #18263d;
+  --muted: #5f6e80;
+  --red: #c9372c;
+  --blue: #24489a;
+  --white: #ffffff;
+  --line: #d3dbe0;
+  --display: "Bricolage Grotesque", "Avenir Next Condensed", "Arial Narrow", sans-serif;
+  --body: "Public Sans", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 16px;
+  line-height: 1.55;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+[hidden] {
+  display: none !important;
+}
+button,
+textarea,
+input {
+  font: inherit;
+  color: inherit;
+}
+:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Buttons: one solid kind for the main action, and a quiet kind. */
+button {
+  cursor: pointer;
+  border: 0;
+  border-radius: 6px;
+  padding: 10px 16px;
+  background: var(--ink);
+  color: var(--white);
+  font-weight: 700;
+}
+button:hover {
+  background: var(--blue);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: var(--ink);
+}
+button.quiet {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+button.quiet:hover {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+/* The top bar, with an airmail edge under it. */
+.masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 24px 14px;
+  position: relative;
+  background: var(--white);
+}
+.masthead::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: repeating-linear-gradient(-45deg, var(--red) 0 10px, var(--white) 10px 20px, var(--blue) 20px 30px, var(--white) 30px 40px);
+}
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  text-decoration: none;
+  font-family: var(--display);
+  font-size: 24px;
+  font-weight: 600;
+  font-stretch: 85%;
+  letter-spacing: -0.01em;
+}
+.wordmark b {
+  font-weight: 800;
+  color: var(--red);
+}
+.wordmark svg {
+  width: 24px;
+  height: 24px;
+  fill: var(--blue);
+}
+.masthead-note {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* The start */
+.start {
+  flex: 1;
+  display: grid;
+  align-items: center;
+  padding: 48px 24px 64px;
+}
+.start-inner {
+  width: min(720px, 100%);
+  margin: 0 auto;
+}
+.start h1 {
+  font-family: var(--display);
+  font-weight: 800;
+  font-stretch: 75%;
+  font-size: clamp(48px, 8vw, 88px);
+  line-height: 0.92;
+  letter-spacing: -0.015em;
+  margin: 0 0 20px;
+  text-wrap: balance;
+}
+.start-lede {
+  max-width: 62ch;
+  margin: 0 0 28px;
+  font-size: 17px;
+}
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.example {
+  background: var(--white);
+  color: var(--ink);
+  font-weight: 400;
+  font-size: 14.5px;
+  text-align: left;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  padding: 8px 12px;
+}
+.example:hover {
+  background: var(--white);
+  box-shadow: inset 0 0 0 1.5px var(--blue);
+}
+.privacy {
+  margin-top: 36px;
+  font-size: 13.5px;
+  color: var(--muted);
+  max-width: 64ch;
+}
+
+/* Writing to the planner */
+.composer {
+  background: var(--white);
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+}
+.composer:focus-within {
+  box-shadow: inset 0 0 0 2px var(--blue);
+}
+.composer textarea {
+  border: 0;
+  resize: none;
+  background: transparent;
+  padding: 4px 6px;
+  outline: none;
+  width: 100%;
+}
+.composer-large {
+  grid-template-columns: 1fr auto;
+  align-items: end;
+}
+.composer-large textarea {
+  font-size: 18px;
+}
+.start-actions {
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+}
+.currency {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.currency select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+@media (max-width: 560px) {
+  .composer-large {
+    grid-template-columns: 1fr;
+  }
+  .start-actions {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+}
+.more-flights {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.more-flights button {
+  padding: 5px 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+.more-flights button:hover:not(:disabled) {
+  background: var(--white);
+  box-shadow: inset 0 0 0 1.5px var(--blue);
+}
+.composer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.messages-left {
+  font-size: 13px;
+  color: var(--muted);
+  padding-left: 6px;
+}
+.notice {
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: #fbe9e7;
+  color: #8a231b;
+  font-size: 14.5px;
+}
+
+/* The planner: chat and trip side by side, or one at a time on a phone. */
+.planner {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(340px, 0.85fr) minmax(0, 1.15fr);
+  min-height: 0;
+}
+.switch {
+  display: none;
+}
+.chat {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 60px);
+  position: sticky;
+  top: 0;
+  background: var(--white);
+  border-right: 1.5px solid var(--line);
+  padding: 0 0 14px;
+}
+.messages {
+  list-style: none;
+  margin: 0;
+  padding: 20px 20px 8px;
+  overflow-y: auto;
+  flex: 1;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.message {
+  max-width: 92%;
+  font-size: 15px;
+}
+.message-user {
+  justify-self: end;
+  background: var(--ink);
+  color: var(--white);
+  padding: 9px 14px;
+  border-radius: 14px 14px 4px 14px;
+}
+.message-note {
+  justify-self: end;
+  font-size: 13.5px;
+  color: var(--muted);
+  padding: 0 4px;
+}
+.message-agent {
+  justify-self: start;
+  max-width: 100%;
+}
+.message-agent p,
+.message-agent ul,
+.message-agent ol {
+  margin: 0 0 8px;
+}
+.message-agent ul,
+.message-agent ol {
+  padding-left: 20px;
+}
+.message-agent table {
+  border-collapse: collapse;
+  font-size: 14px;
+  margin: 4px 0 10px;
+  display: block;
+  overflow-x: auto;
+}
+.message-agent th,
+.message-agent td {
+  border-bottom: 1px solid var(--line);
+  padding: 4px 10px 4px 0;
+  text-align: left;
+}
+.message-agent a {
+  color: var(--blue);
+}
+.agent-name {
+  display: block;
+  font-family: var(--display);
+  font-weight: 700;
+  font-stretch: 85%;
+  font-size: 14px;
+  color: var(--red);
+  margin-bottom: 2px;
+}
+.message-working {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  background: var(--white);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  border-left: 4px solid var(--red);
+}
+.working-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+.working-time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+.working-hint {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.chat[aria-busy="true"] .card:not(.card-picked) {
+  opacity: 0.55;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 20px 8px;
+}
+.actions:empty {
+  display: none;
+}
+.actions button {
+  padding: 6px 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  background: var(--white);
+  color: var(--blue);
+  box-shadow: inset 0 0 0 1.5px var(--blue);
+}
+.actions button:hover:not(:disabled) {
+  background: var(--blue);
+  color: var(--white);
+}
+.progress-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--red);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    transform: scale(0.55);
+    opacity: 0.5;
+  }
+}
+.chat .composer,
+.chat .notice {
+  margin: 0 16px;
+}
+.chat .notice {
+  margin-bottom: 10px;
+}
+
+/* Cards to pick from look like tickets, with a notch on each side. */
+.offer {
+  margin: 6px 0 4px;
+}
+.offer-title {
+  font-size: 13.5px;
+  color: var(--muted);
+  margin: 0 0 6px;
+}
+.cards {
+  display: grid;
+  gap: 8px;
+}
+.card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  width: 100%;
+  text-align: left;
+  font-weight: 400;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 11px 16px;
+  box-shadow: inset 0 0 0 1.5px transparent;
+  -webkit-mask: radial-gradient(circle 8px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 8px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle 8px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 8px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+}
+.card:hover:not(:disabled) {
+  background: #e1e8ec;
+  box-shadow: inset 0 0 0 1.5px var(--blue);
+}
+.card:disabled {
+  cursor: default;
+  opacity: 1;
+  background: var(--paper);
+}
+.card-title {
+  font-weight: 700;
+  font-size: 15px;
+}
+.card-sub {
+  font-size: 13.5px;
+  color: var(--muted);
+  grid-column: 1;
+}
+.card-price {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-self: center;
+  text-align: right;
+  font-family: var(--display);
+  font-weight: 700;
+  font-stretch: 85%;
+  font-size: 19px;
+  line-height: 1.1;
+}
+.card-price small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.card-picked {
+  background: var(--white) !important;
+  box-shadow: inset 0 0 0 2px var(--red) !important;
+}
+.card-picked .card-title::after {
+  content: "Your pick";
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--red);
+  font-weight: 700;
+}
+.card-faded {
+  opacity: 0.55 !important;
+}
+.offer-note {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 6px 0 0;
+}
+
+/* Above the trip page: the theme stamps and the two ways to keep it. */
+.sheet-wrap {
+  padding: 22px 28px 48px;
+  min-width: 0;
+}
+.sheet-tools {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  max-width: 820px;
+  margin: 0 auto 16px;
+}
+.stamps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.stamp {
+  width: 66px;
+  height: 66px;
+  padding: 5px;
+  background: var(--white);
+  border-radius: 0;
+  /* Holes along the edges only: the dotted pattern, plus a solid middle. */
+  -webkit-mask: radial-gradient(circle 3px, transparent 96%, #000) -3px -3px / 9px 9px round, linear-gradient(#000 0 0) content-box;
+  mask: radial-gradient(circle 3px, transparent 96%, #000) -3px -3px / 9px 9px round, linear-gradient(#000 0 0) content-box;
+  display: grid;
+  grid-template-rows: 40px auto;
+  gap: 3px;
+  overflow: hidden;
+  color: #18263d; /* not var(--ink): the stamp carries its theme's colours, and City's ink is light */
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  transition: transform 0.15s ease;
+}
+.stamp:hover {
+  background: var(--white);
+  transform: rotate(-4deg);
+}
+.stamp svg {
+  width: 100%;
+  height: 40px;
+  display: block;
+}
+.stamp[aria-checked="true"] {
+  background: var(--red);
+  color: var(--white);
+  transform: rotate(-4deg);
+}
+.sheet-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sheet-actions button:first-child {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+.sheet-actions button:first-child:hover {
+  background: var(--ink);
+  color: var(--white);
+}
+
+/* "I booked it" */
+.booked-dialog {
+  border: 0;
+  border-radius: 10px;
+  padding: 24px;
+  width: min(420px, calc(100vw - 32px));
+  color: var(--ink);
+  box-shadow: 0 30px 60px -20px rgb(24 38 61 / 50%);
+}
+.booked-dialog::backdrop {
+  background: rgb(24 38 61 / 45%);
+}
+.booked-dialog h2 {
+  font-family: var(--display);
+  font-stretch: 85%;
+  margin: 0 0 8px;
+  font-size: 26px;
+}
+.booked-dialog p {
+  margin: 0 0 16px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.booked-dialog label {
+  font-weight: 700;
+  font-size: 14px;
+}
+.paid-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 20px;
+}
+.paid-row input {
+  flex: 1;
+  padding: 9px 12px;
+  border-radius: 6px;
+  border: 1.5px solid var(--line);
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 900px) {
+  .masthead-note {
+    display: none;
+  }
+  .planner {
+    grid-template-columns: 1fr;
+  }
+  .switch {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--white);
+    border-bottom: 1.5px solid var(--line);
+  }
+  .switch button {
+    flex: 1;
+    border-radius: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 12px;
+  }
+  .switch button[aria-pressed="true"] {
+    color: var(--ink);
+    box-shadow: inset 0 -3px 0 var(--red);
+  }
+  .planner[data-pane="chat"] .sheet-wrap,
+  .planner[data-pane="trip"] .chat {
+    display: none;
+  }
+  .chat {
+    height: calc(100vh - 110px);
+    border-right: 0;
+  }
+  .sheet-wrap {
+    padding: 16px 12px 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media print {
+  .masthead,
+  .chat,
+  .switch,
+  .sheet-tools,
+  dialog {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
+  .planner {
+    display: block;
+  }
+  .planner .sheet-wrap {
+    display: block !important;
+    padding: 0;
+  }
+}

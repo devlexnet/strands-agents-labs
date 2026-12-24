@@ -1,0 +1,5 @@
+.strands/
+.serpapi/
+.trips/
+node_modules/
+deploy/build/

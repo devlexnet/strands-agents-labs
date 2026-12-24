@@ -1,0 +1,3 @@
+cdk.out/
+# CDK caches lookups about the account here. The repo is public, so it stays on your machine.
+cdk.context.json
