@@ -74,15 +74,15 @@ def remember_searches(event: AfterToolCallEvent) -> None:
             searches["flights"].append({**flight, "date": found["date"], "currency": found["currency"], "fetched_at": found["fetched_at"], "google_flights_url": found["google_flights_url"]})
     elif name == "search_hotels":
         for hotel in found["hotels"]:
-            searches["hotels"].append({**hotel, "currency": found["currency"], "fetched_at": found["fetched_at"]})
+            searches["hotels"].append({**hotel, "check_in": found["check_in"], "check_out": found["check_out"], "currency": found["currency"], "fetched_at": found["fetched_at"]})
     else:
         searches["hotel_prices"][event.tool_use["input"]["property_token"]] = found
     event.agent.state.set("searches", searches)
 
 
 @tool(context=True)
-def start_trip(tool_context: ToolContext, origin: str, destination: str, city: str, depart_date: str, return_date: str, travellers: int, budget: float, currency: str = "NOK") -> str:
-    """Start the trip file, or change what the trip is: where, when, how many and the budget.
+def start_trip(tool_context: ToolContext, origin: str, destination: str, city: str, depart_date: str, return_date: str, travellers: int, budget: float, currency: str = "NOK", interests: str = "") -> str:
+    """Start the trip file, or change what the trip is: where, when, how many, the budget and what the user likes.
 
     Args:
         origin: The airport code to fly from, e.g. OSL.
@@ -91,11 +91,14 @@ def start_trip(tool_context: ToolContext, origin: str, destination: str, city: s
         depart_date: The day to fly out, as YYYY-MM-DD.
         return_date: The day to fly home, as YYYY-MM-DD.
         travellers: How many people are going.
-        budget: The budget for the whole trip, flights, hotel and the days there.
+        budget: The budget for the whole trip, flights, hotel and the days there. 0 if the user hasn't said, then ask.
         currency: The budget's currency.
+        interests: What the user likes and wants from the trip, in their words, e.g. "history, museums and art".
     """
     trip = get_trip(tool_context.agent)
     trip["request"] = {"origin": origin, "destination": destination, "city": city, "depart_date": depart_date, "return_date": return_date, "travellers": travellers, "budget": budget, "currency": currency}
+    if interests:
+        trip["request"]["interests"] = interests
     save_trip(tool_context.agent, trip, f"Trip to {city}, {depart_date} to {return_date}, budget {budget:g} {currency}")
     return json.dumps(trip["budget"])
 
@@ -296,11 +299,24 @@ def stopovers(flight: dict) -> str:
     return ", ".join(f"{hours(stop['minutes'])} in {stop['airport'] or stop['id']}{' overnight' if stop.get('overnight') else ''}".strip() for stop in stops)
 
 
+def day_label(day: str) -> str:
+    """2026-12-27 is "Sun 27 Dec", so the user sees which day a card is for."""
+    when = date.fromisoformat(day)
+    return f"{when:%a} {when.day} {when:%b}"
+
+
+def stay_label(hotel: dict) -> str:
+    if not hotel.get("check_in") or not hotel.get("check_out"):
+        return ""
+    nights = (date.fromisoformat(hotel["check_out"]) - date.fromisoformat(hotel["check_in"])).days
+    return f"{day_label(hotel['check_in'])} to {day_label(hotel['check_out'])}, {nights} night{'s' if nights != 1 else ''}"
+
+
 def card_for_flight(flight: dict) -> dict:
     return {
         "id": f"{flight['date']}|{'+'.join(flight['flights'])}",
         "title": ", ".join(flight["flights"]),
-        "subtitle": f"{flight['route']}, {flight['departure'][11:]} to {flight['arrival'][11:]}, {stopovers(flight)}",
+        "subtitle": f"{day_label(flight['date'])}, {flight['route']}, {flight['departure'][11:]} to {flight['arrival'][11:]}, {stopovers(flight)}",
         "price": flight["price"],
         "currency": flight["currency"],
         "link": flight["google_flights_url"],
@@ -313,7 +329,7 @@ def card_for_hotel(hotel: dict, prices: dict | None) -> dict:
     return {
         "id": hotel["property_token"],
         "title": hotel["name"],
-        "subtitle": " ".join(part for part in [f"{hotel['stars']} stars" if hotel.get("stars") else "", f"rated {hotel['rating']}" if hotel.get("rating") else ""] if part),
+        "subtitle": ", ".join(part for part in [stay_label(hotel), f"{hotel['stars']} stars" if hotel.get("stars") else "", f"rated {hotel['rating']}" if hotel.get("rating") else ""] if part),
         "price": hotel["total_price"],
         "currency": hotel["currency"],
         "link": hotel.get("website"),

@@ -9,6 +9,11 @@ let tripId = null;
 let current = null;
 let pollTimer = null;
 let theme = null;
+// From the click until the server says it's done, nothing else can be clicked.
+let pending = false;
+let workStarted = null;
+let workTimer = null;
+const isWorking = () => pending || current?.status === "working";
 
 // ---------- Talking to the api ----------
 
@@ -138,8 +143,12 @@ async function startTrip(text) {
 // ---------- The planner ----------
 
 async function send(action, body, method = "POST") {
-  const result = await api(method, `/trips/${tripId}/${action}`, body);
+  if (isWorking()) return false;
+  pending = true;
+  if (current) draw(current);
+  const result = await api(method, `/trips/${tripId}/${action}`, body).finally(() => (pending = false));
   if (result.status !== 202) {
+    if (current) draw(current);
     showError(result.data.error);
     return false;
   }
@@ -176,11 +185,15 @@ function draw(view) {
   const firstDraw = !current;
   const grew = current && view.messages.length !== current.messages.length;
   current = view;
-  const working = view.status === "working";
+  const working = isWorking();
+  if (working && !workStarted) workStarted = Date.now();
+  if (!working) workStarted = null;
+  clearInterval(workTimer);
+  if (working) workTimer = setInterval(tick, 1000);
 
   drawMessages(view);
-  $("#progress").hidden = !working;
-  $("#progress-text").textContent = working ? `${view.progress || "Working"}…` : "";
+  $(".chat").setAttribute("aria-busy", String(working));
+  drawActions(view, working);
   showError(view.error ? `That didn't work: ${view.error}` : "");
   $("#messages-left").textContent = view.messagesLeft > 0 ? `${view.messagesLeft} message${view.messagesLeft === 1 ? "" : "s"} left on this trip` : "No messages left on this trip. You can still pick, book and download.";
   $("#chat-form button").disabled = working || view.messagesLeft <= 0;
@@ -206,13 +219,54 @@ function drawMessages(view) {
       (message.offers || []).map((id) => offers[id] && offerCards(offers[id], booked)),
     );
   });
+  if (isWorking()) {
+    items.push(
+      h(
+        "li",
+        { class: "message message-agent message-working" },
+        h("span", { class: "agent-name" }, "Planner"),
+        h("span", { class: "working-line" }, h("span", { class: "progress-dot", "aria-hidden": "true" }), h("span", { role: "status" }, `${view.progress || (pending ? "Sending" : "Working")}…`), h("span", { class: "working-time", "aria-hidden": "true" }, seconds())),
+        h("span", { class: "working-hint" }, "Hold on before you click anything else. Searches can take a minute."),
+      ),
+    );
+  }
   $("#messages").replaceChildren(...items);
+}
+
+const seconds = () => (workStarted ? `${Math.round((Date.now() - workStarted) / 1000)} s` : "");
+function tick() {
+  const time = $(".working-time");
+  if (time) time.textContent = seconds();
+}
+
+// Buttons above the message box, so the next step is always one click away.
+function drawActions(view, working) {
+  const trip = view.trip || {};
+  const host = $("#actions");
+  if (!trip.request) {
+    host.replaceChildren();
+    return;
+  }
+  const out = trip.flights?.outbound;
+  const back = trip.flights?.return;
+  const hotel = trip.hotel;
+  // The flights set the dates. A hotel for other nights, or none yet, gets its own button.
+  const hotelOff = Boolean(out && back && !trip.booked?.hotel && (!hotel || (hotel.checkIn && (hotel.checkIn !== out.date || hotel.checkOut !== back.date))));
+  const noMessages = view.messagesLeft <= 0;
+  const button = (action, label) => h("button", { type: "button", disabled: working || noMessages, onclick: () => send("ask", { action }) }, label);
+  host.replaceChildren(
+    ...[
+      hotelOff && button("hotels", hotel ? "Find hotels for the new dates" : "Find hotels for these dates"),
+      button("plan", trip.days?.length ? "Plan my days again" : "Plan my days"),
+      button("forecast", "Check the forecast"),
+    ].filter(Boolean),
+  );
 }
 
 function offerCards(offer, booked) {
   const part = offer.kind === "hotel" ? "hotel" : offer.leg;
   const locked = Boolean(booked[part]);
-  const working = current.status === "working";
+  const working = isWorking();
   const title = offer.kind === "hotel" ? "Pick a hotel" : `Pick a flight, ${LEGS[part]?.toLowerCase() || ""}`;
   return h(
     "div",
@@ -335,8 +389,8 @@ function partActions(trip, part, bookUrl, bookText, interactive) {
     "div",
     { class: "part-actions" },
     !booked && bookUrl && link(bookUrl, bookText),
-    interactive && !booked && h("button", { type: "button", onclick: () => openBooked(part) }, "I booked it"),
-    interactive && booked && h("button", { type: "button", onclick: () => send(`booked/${part}`, undefined, "DELETE") }, "I didn't book it after all"),
+    interactive && !booked && h("button", { type: "button", disabled: isWorking(), onclick: () => openBooked(part) }, "I booked it"),
+    interactive && booked && h("button", { type: "button", disabled: isWorking(), onclick: () => send(`booked/${part}`, undefined, "DELETE") }, "I didn't book it after all"),
   );
 }
 

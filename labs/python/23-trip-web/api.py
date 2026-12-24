@@ -8,6 +8,7 @@ and hands the work to the worker. The page then asks for the trip every few seco
     POST   /trips/{id}/booked          {"part": "outbound", "paid": 1290}        "I booked it"
     DELETE /trips/{id}/booked/{part}                                             "I didn't book it after all"
     POST   /trips/{id}/more            {"offerId": "offer-1", "when": "earlier"}  more flights: earlier, same or later day
+    POST   /trips/{id}/ask             {"action": "plan"}                         a button: plan, forecast or hotels
 """
 
 import hashlib
@@ -118,6 +119,14 @@ def handle(store: Store, send: Send, method: str, path: str, body: dict, ip: str
         event = {"kind": "more", "leg": offer["leg"], "date": date, "when": body["when"]}
         labels = {"earlier": "the day before", "same": "the same day", "later": "the day after"}
         shown = {"role": "user", "text": f"Asked for more flights, {labels[body['when']]}", "at": now(), "counts": True}
+    elif method == "POST" and action == "ask":
+        labels = {"plan": "Asked for the day plan", "forecast": "Asked for the forecast", "hotels": "Asked for hotels for these dates"}
+        if body.get("action") not in labels or not item.get("trip"):
+            return 400, {"error": "Start the trip first, then ask for the plan, the forecast or hotels."}
+        if view(trip_id, item)["messagesLeft"] <= 0:
+            return 429, {"error": f"This trip has had its {MESSAGES_PER_TRIP} messages. You can still pick, book and download it."}
+        event = {"kind": "action", "action": body["action"]}
+        shown = {"role": "user", "text": labels[body["action"]], "at": now(), "counts": True}
     elif method == "POST" and action == "booked":
         part, paid = body.get("part"), body.get("paid")
         if part not in PARTS or (paid is not None and not isinstance(paid, (int, float))):
