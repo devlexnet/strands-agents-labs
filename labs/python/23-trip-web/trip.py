@@ -6,6 +6,7 @@ The prices, links and times are copied from what the travel server answered, nev
 
 import json
 from datetime import date, datetime, timedelta, timezone
+from typing import Literal
 
 from pydantic import BaseModel, Field
 from strands import ToolContext, tool
@@ -259,16 +260,34 @@ def check_forecast(tool_context: ToolContext) -> str:
     return json.dumps(weather["forecast"])
 
 
+class PlanItem(BaseModel):
+    """One thing in a day. The page draws it as a row: the time, a sign for the kind, the title, the price and the detail."""
+
+    time: str = Field(default="", description='When it starts, as HH:MM on a 24-hour clock, like "09:00", or "10:00-12:30" when the end matters. Empty if it has no set time. Only the time, no words.')
+    title: str = Field(description='What it is, in a few words: the place, or what to do, like "Oslo City Hall" or "Lunch at Aker Brygge". No time, price or description in it.')
+    detail: str = Field(default="", description="One short sentence that helps on the day: what's there, how to get there, or how long it takes. Empty if the title says it all.")
+    price: str = Field(default="", description='What it costs, as a tool gave it, like "100 NOK", or "Free". Empty if no tool gave a price.')
+    kind: Literal["travel", "hotel", "sight", "food", "free"] = Field(
+        description="travel: a flight, or the way somewhere by bus, train or on foot. hotel: checking in or out, and bags. sight: a museum, a building, a tour, anything to see or do. food: a meal or a coffee. free: time to wander, shop or rest."
+    )
+
+
 class Day(BaseModel):
     date: str = Field(description="The day, as YYYY-MM-DD.")
-    plan: list[str] = Field(description="What to do, in order, with times, and prices with their source where a tool gave one.")
-    if_bad_weather: list[str] = Field(description="Indoor things to do instead, if it rains or snows. Empty if the plan is indoors already.")
+    title: str = Field(default="", description='What the day is about, in a few words, like "Arrival and the fortress". No date in it.')
+    plan: list[PlanItem] = Field(description="What to do, in order, one item per thing. At most ten a day.")
+    if_bad_weather: list[str] = Field(description="Indoor things to do instead, if it rains or snows, one short sentence each. Empty if the plan is indoors already.")
     weather: str = Field(description="The weather the plan is made for, and where that came from: typical or forecast.")
 
 
 @tool(context=True)
 def plan_days(tool_context: ToolContext, days: list[Day], airport_transfer: str) -> str:
     """Write the day plan into the trip, for every day of the trip. It replaces the plan that's there.
+
+    The plan follows the trip file. The first day starts when the flight out lands, and the last ends in time for the flight home.
+    A flight or a hotel that isn't in the trip file isn't picked: never name one from the searches, and never use its times.
+    For a flight that isn't picked, write an item like "Fly to Oslo" with no time, and say in its detail that no flight is picked yet,
+    and what you assumed for the day, like landing around midday. For a hotel that isn't picked, write "your hotel".
 
     Args:
         days: One entry per day of the trip, first to last.

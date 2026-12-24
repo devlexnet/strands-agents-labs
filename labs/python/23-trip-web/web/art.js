@@ -199,3 +199,17 @@ export function weatherIcon(day) {
       : `<circle cx="14" cy="14" r="5.5" fill="currentColor" stroke="none"/><path d="M14 2v3M14 23v3M2 14h3M23 14h3M5.5 5.5l2 2M20.5 20.5l2 2M5.5 22.5l2-2M20.5 7.5l2-2" stroke-width="2" stroke-linecap="round"/>`;
   return `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" aria-hidden="true">${path}</svg>`;
 }
+
+// Small signs for what a thing in the day plan is. A flight gets the paper plane, and other travel a bus.
+const PLAN_ICONS = {
+  flight: `<path d="M3 13.5 25 4l-6.5 20-4.6-7.6z" fill="currentColor" stroke-linejoin="round"/><path d="M25 4 13.9 16.4" style="stroke:var(--bg)" stroke-width="1.6"/>`,
+  travel: `<rect x="6" y="4.5" width="16" height="15.5" rx="3.5"/><path d="M6 13h16M10 20v3M18 20v3"/>`,
+  hotel: `<path d="M4 7v15M4 18h20v4M24 18v-3.5a3.5 3.5 0 0 0-3.5-3.5H13v7"/><circle cx="8.5" cy="13.5" r="1.9"/>`,
+  sight: `<path d="M4 11.5 14 5l10 6.5zM7.5 12v8.5M12 12v8.5M16 12v8.5M20.5 12v8.5M4 22.5h20" stroke-linejoin="round"/>`,
+  food: `<path d="M7 4v6.5a3 3 0 0 0 6 0V4M10 4v20M20 24V4c-2.8 2.5-3.8 6-3.8 10.5H20"/>`,
+  free: `<circle cx="7" cy="21" r="2.6" fill="currentColor"/><circle cx="21" cy="7" r="2.6" fill="currentColor"/><path d="M10.5 19.5c5-1 1.5-9.5 8-11" stroke-dasharray="1.5 4"/>`,
+};
+
+export function planIcon(kind) {
+  return `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">${PLAN_ICONS[kind] || PLAN_ICONS.sight}</svg>`;
+}
