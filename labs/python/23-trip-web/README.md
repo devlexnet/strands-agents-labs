@@ -38,6 +38,6 @@ Then put your SerpApi key in the secret the deploy made. It never goes in the te
 aws secretsmanager put-secret-value --secret-id tripllm/serpapi-api-key --secret-string "<your key>"
 ```
 
-Nothing about the account is in this repo. To deploy from GitHub, `.github/workflows/deploy-tripllm.yml` takes a role through GitHub's OIDC tokens, with no AWS keys stored in GitHub. Make the role once with `npx aws-cdk deploy GitHubDeploy -c github_repo=<owner>/<repo>`, and put the account values in the secrets of a GitHub environment called `tripllm`.
+Nothing about the account is in this repo. To deploy from GitHub, `.github/workflows/deploy-tripllm.yml` takes a role through GitHub's OIDC tokens, with no AWS keys stored in GitHub. Make the role once with `npx aws-cdk deploy GitHubDeploy -c github_repo=<owner>/<repo>`. If `gh api repos/<owner>/<repo>/actions/oidc/customization/sub` shows a `sub_claim_prefix` with ids in it, add `-c github_sub_prefix=<that prefix>`, since GitHub then puts the ids in its tokens. Then put the account values in the secrets of a GitHub environment called `tripllm`.
 
 Uses Amazon Bedrock, so AWS credentials with model access are required.

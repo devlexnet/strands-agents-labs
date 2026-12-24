@@ -55,9 +55,14 @@ class GitHubDeploy(Stack):
     GitHub proves who it is with a short-lived OIDC token. The role only trusts this repository, from its main
     branch, in the tripllm environment, and all it may do is take CDK's own deploy roles. Deploy it once,
     by hand: `cdk deploy GitHubDeploy -c github_repo=owner/repo`.
+
+    Newer repositories get tokens whose subject names the owner and repository by id too, like
+    `repo:owner@123/repo@456`, so a renamed or recreated repository can't take the role. Look it up with
+    `gh api repos/owner/repo/actions/oidc/customization/sub` (the sub_claim_prefix field) and pass it as
+    `-c github_sub_prefix=...`.
     """
 
-    def __init__(self, scope: Construct, id: str, *, repo: str, **kwargs) -> None:
+    def __init__(self, scope: Construct, id: str, *, repo: str, sub_prefix: str | None = None, **kwargs) -> None:
         super().__init__(scope, id, **kwargs)
         provider = iam.OpenIdConnectProvider(self, "GitHub", url="https://token.actions.githubusercontent.com", client_ids=["sts.amazonaws.com"])
         role = iam.Role(
@@ -70,7 +75,7 @@ class GitHubDeploy(Stack):
                 conditions={
                     "StringEquals": {
                         "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-                        "token.actions.githubusercontent.com:sub": f"repo:{repo}:environment:tripllm",
+                        "token.actions.githubusercontent.com:sub": f"{sub_prefix or 'repo:' + repo}:environment:tripllm",
                     },
                 },
             ),
@@ -302,6 +307,9 @@ TripWeb(
 )
 # Only when asked for: the role for GitHub Actions.
 if app.node.try_get_context("github_repo"):
-    GitHubDeploy(app, "GitHubDeploy", repo=app.node.try_get_context("github_repo"), env=cdk.Environment(**env), tags={"project": name})
+    GitHubDeploy(
+        app, "GitHubDeploy", repo=app.node.try_get_context("github_repo"), sub_prefix=app.node.try_get_context("github_sub_prefix"),
+        env=cdk.Environment(**env), tags={"project": name},
+    )
 
 app.synth()
