@@ -1,0 +1,6 @@
+# Made by the lab, not part of it.
+trip-plan.json
+prices.json
+deploy/build/
+deploy/cdk/cdk.out/
+deploy/cdk/.venv/

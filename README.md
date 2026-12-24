@@ -115,6 +115,18 @@ make run-typescript LAB=02-weather-tool   # npm install and run
 | 09 | Context injector: today's date added to every model call | [python](labs/python/09-context-injector) | [typescript](labs/typescript/09-context-injector) |
 | 10 | Hooks: print every tool call before and after it runs | [python](labs/python/10-tool-hooks) | [typescript](labs/typescript/10-tool-hooks) |
 | 11 | Hooks and interrupts: approve what the agent saves to memory | [python](labs/python/11-approve-memory) | [typescript](labs/typescript/11-approve-memory) |
+| 12 | Structured output: a typed trip plan | [python](labs/python/12-trip-plan) | [typescript](labs/typescript/12-trip-plan) |
+| 13 | Structured output with checks: no forecast for days the forecast doesn't reach | [python](labs/python/13-validated-trip-plan) | [typescript](labs/typescript/13-validated-trip-plan) |
+| 14 | Evals: score the trip plan with code and a judge | [python](labs/python/14-eval-trip-plan) | [typescript](labs/typescript/14-eval-trip-plan) |
+| 15 | MCP: a travel server of our own, with flight and hotel prices from Google through SerpApi | [python](labs/python/15-flight-search-mcp) | [typescript](labs/typescript/15-flight-search-mcp) |
+| 16 | Skills: a city guide and an airport transfer, loaded when needed | [python](labs/python/16-city-guide-skills) | [typescript](labs/typescript/16-city-guide-skills) |
+| 17 | Multi-agent: flight, hotel and guide agents in a graph, and a planner | [python](labs/python/17-trip-planner-agents) | [typescript](labs/typescript/17-trip-planner-agents) |
+| 18 | Decisions and routing: who handles a request, and on which model | [python](labs/python/18-routing-decider) | [typescript](labs/typescript/18-routing-decider) |
+| 19 | Interventions: a budget, a human approval and prices with a source | [python](labs/python/19-steering-budget) | [typescript](labs/typescript/19-steering-budget) |
+| 20 | Sessions and state: one trip file that grows over many runs, with the weather it has | [python](labs/python/20-trip-file) | [typescript](labs/typescript/20-trip-file) |
+| 21 | Sandbox: the agent writes the travel document in Docker | [python](labs/python/21-travel-document-sandbox) | [typescript](labs/typescript/21-travel-document-sandbox) |
+| 22 | Tracing: the cost of every model call, and a design for Lambda, DynamoDB and S3 in CDK | [python](labs/python/22-deploy-observability) | [typescript](labs/typescript/22-deploy-observability) |
+| 23 | Human in the loop: a web app where the planner offers and you pick and book, deployed with CDK | [python](labs/python/23-trip-web) | |
 
 ## Resources
 

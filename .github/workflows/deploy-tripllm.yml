@@ -1,0 +1,57 @@
+# Deploys lab 23, tripllm, to AWS. Only by hand, from the Actions tab, and only from main.
+#
+# No AWS keys live in GitHub. The job asks GitHub for a short-lived OIDC token and trades it for a role
+# that may only take CDK's deploy roles (see GitHubDeploy in labs/python/23-trip-web/deploy/cdk/app.py).
+# Everything about the account is a secret of the tripllm environment, never in this public repo:
+#   AWS_DEPLOY_ROLE_ARN, AWS_ACCOUNT_ID, TRIPLLM_DOMAIN, TRIPLLM_ZONE_ID, TRIPLLM_ZONE_NAME
+# The SerpApi key isn't here either. It lives in Secrets Manager, and only the worker can read it.
+name: Deploy tripllm
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-tripllm
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    environment: tripllm
+    defaults:
+      run:
+        working-directory: labs/python/23-trip-web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: eu-north-1
+          mask-aws-account-id: true
+      - name: Build the functions
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --quiet -r requirements.txt
+          PATH="$PWD/.venv/bin:$PATH" deploy/build.sh
+      - name: Deploy
+        working-directory: labs/python/23-trip-web/deploy/cdk
+        env:
+          CDK_DEFAULT_ACCOUNT: ${{ secrets.AWS_ACCOUNT_ID }}
+          TRIPLLM_DOMAIN: ${{ secrets.TRIPLLM_DOMAIN }}
+          TRIPLLM_ZONE_ID: ${{ secrets.TRIPLLM_ZONE_ID }}
+          TRIPLLM_ZONE_NAME: ${{ secrets.TRIPLLM_ZONE_NAME }}
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --quiet -r requirements.txt
+          npx -y aws-cdk@2.1152.0 deploy TripWebCertificate TripWeb --require-approval never

@@ -1,0 +1,5 @@
+.strands/
+trip.json
+__pycache__/
+.serpapi/
+.trips/
