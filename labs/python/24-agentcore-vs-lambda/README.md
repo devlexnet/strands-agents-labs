@@ -57,6 +57,8 @@ python measure.py --function=trip-two-ways-lambda --runtime=arn:aws:bedrock-agen
 
 Each run starts a new session on each host and sends two turns. For Lambda it prints the time the call took, and from the log's `REPORT` line the billed duration, the init duration on a cold start and the memory used, with what that cost. For AgentCore it prints the time the call took, and the vCPU-hours and GB-hours AgentCore published for the runtime in CloudWatch (`CPUUsed-vCPUHours` and `MemoryUsed-GBHours`), with what they cost. Those can be up to an hour late, so run it again with `--runs=0` later. The model's tokens cost the same on both hosts, so they're not in the host cost.
 
+An AgentCore session keeps its microVM until it has been idle for 15 minutes, and the runtime bills its CPU and memory for that time too. Add `--stop` to stop each AgentCore session after its last turn, the way an app could when a trip is done. Run it without `--stop` once and with it once, at least 15 minutes apart, to see the difference in CloudWatch.
+
 `-c name=...` changes the names of the function and the runtime. To deploy it twice in one account, give the second one a stack name of its own with `-c stack=...` as well.
 
 `npx aws-cdk destroy` removes it all, the bucket and the sessions in it too.

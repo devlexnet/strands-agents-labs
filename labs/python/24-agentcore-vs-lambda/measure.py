@@ -1,6 +1,9 @@
 """Send the same turns to both hosts, and print what each one took and what the host part of it costs.
 
-python measure.py --function=<LambdaFunctionName> --runtime=<AgentRuntimeArn> --runs=3
+python measure.py --function=<LambdaFunctionName> --runtime=<AgentRuntimeArn> --runs=3 [--stop]
+
+With --stop, each AgentCore session is stopped after its last turn. Without it, AgentCore keeps the session's
+microVM until it has been idle for 15 minutes, and bills its CPU and memory for that time too.
 
 Each run starts a new trip: turn 1 in a new session, then turn 2 in the same one. That costs model tokens on every
 turn, on both hosts. The model's cost is the same on both, so it isn't in the sums here. Only the host's is.
@@ -28,6 +31,7 @@ args = dict(arg.lstrip("-").split("=", 1) for arg in sys.argv[1:] if "=" in arg)
 function = args["function"]
 runtime_arn = args["runtime"]
 runs = int(args.get("runs", 3))
+stop = "--stop" in sys.argv
 region = args.get("region", runtime_arn.split(":")[3])
 
 # A turn can take more than a minute. boto3 gives up after 60 seconds and sends the call again by default,
@@ -109,6 +113,9 @@ for run in range(1, runs + 1):
         for turn, prompt in enumerate(TURNS, 1):
             row = call(session_id, prompt)
             print(f"run {run} {host:9} turn {turn}: " + ", ".join(f"{key} {value:.6f}" if key == "host_usd" else f"{key} {value:.2f}" if key == "client_s" else f"{key} {value}" for key, value in row.items() if value is not None))
+        if stop and host == "agentcore":
+            # The trip is done: give the microVM back now, instead of when the idle timeout ends it.
+            agentcore.stop_runtime_session(agentRuntimeArn=runtime_arn, runtimeSessionId=session_id)
 
 print(f"\nLambda, {memory_mb} MB: host cost is billed ms x {memory_mb / 1024:g} GB x the GB-second price, plus the request price.")
 print("AgentCore bills the CPU and memory the sessions use, per second. All runs together, from CloudWatch:")

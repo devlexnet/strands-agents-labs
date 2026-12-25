@@ -1,11 +1,14 @@
 // Send the same turns to both hosts, and print what each one took and what the host part of it costs.
 //
-// npx tsx measure.ts --function=<LambdaFunctionName> --runtime=<AgentRuntimeArn> --runs=3
+// npx tsx measure.ts --function=<LambdaFunctionName> --runtime=<AgentRuntimeArn> --runs=3 [--stop]
+//
+// With --stop, each AgentCore session is stopped after its last turn. Without it, AgentCore keeps the session's
+// microVM until it has been idle for 15 minutes, and bills its CPU and memory for that time too.
 //
 // Each run starts a new trip: turn 1 in a new session, then turn 2 in the same one. That costs model tokens on every
 // turn, on both hosts. The model's cost is the same on both, so it isn't in the sums here. Only the host's is.
 import { randomUUID } from 'node:crypto'
-import { BedrockAgentCoreClient, InvokeAgentRuntimeCommand } from '@aws-sdk/client-bedrock-agentcore'
+import { BedrockAgentCoreClient, InvokeAgentRuntimeCommand, StopRuntimeSessionCommand } from '@aws-sdk/client-bedrock-agentcore'
 import { CloudWatchClient, GetMetricStatisticsCommand } from '@aws-sdk/client-cloudwatch'
 import { GetFunctionConfigurationCommand, InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda'
 import { loadPrices } from './prices.js'
@@ -19,6 +22,7 @@ const args = Object.fromEntries(process.argv.slice(2).filter((arg) => arg.includ
 const fn: string = args.function
 const runtimeArn: string = args.runtime
 const runs = Number(args.runs ?? 3)
+const stop = process.argv.includes('--stop')
 const region: string = args.region ?? runtimeArn.split(':')[3]
 
 // A turn can take more than a minute. Wait up to 15 minutes, and never retry: a retry would run the turn twice.
@@ -103,6 +107,10 @@ for (let run = 1; run <= runs; run++) {
       const row: Record<string, unknown> = await call(sessionId, prompt)
       const shown = Object.entries(row).filter(([, value]) => value !== undefined && !Number.isNaN(value))
       console.log(`run ${run} ${host.padEnd(9)} turn ${i + 1}: ${shown.map(([key, value]) => `${key} ${value}`).join(', ')}`)
+    }
+    if (stop && host === 'agentcore') {
+      // The trip is done: give the microVM back now, instead of when the idle timeout ends it.
+      await agentcore.send(new StopRuntimeSessionCommand({ agentRuntimeArn: runtimeArn, runtimeSessionId: sessionId }))
     }
   }
 }
