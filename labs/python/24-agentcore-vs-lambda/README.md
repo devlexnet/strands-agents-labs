@@ -19,7 +19,7 @@ The agent here leaves out the flight and hotel searches, so it needs no SerpApi 
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt boto3
-python local.py --session=vienna "Plan 8 to 11 January in Vienna for two, from Oslo, 12000 NOK."
+python local.py --session=vienna "Plan 8 to 11 January 2027 in Vienna for two, from Oslo, 12000 NOK."
 python local.py --session=vienna "Plan the days."
 ```
 

@@ -1,6 +1,6 @@
 """Run one turn on your machine, with the session in .strands/. The same run_turn the two hosts call.
 
-python local.py --session=vienna "Plan 8 to 11 January in Vienna for two, 12000 NOK."
+python local.py --session=vienna "Plan 8 to 11 January 2027 in Vienna for two, 12000 NOK."
 """
 
 import json

@@ -17,7 +17,7 @@ The agent here leaves out the flight and hotel searches, so it needs no SerpApi 
 
 ```bash
 npm install
-npx tsx local.ts --session=vienna "Plan 8 to 11 January in Vienna for two, from Oslo, 12000 NOK."
+npx tsx local.ts --session=vienna "Plan 8 to 11 January 2027 in Vienna for two, from Oslo, 12000 NOK."
 npx tsx local.ts --session=vienna "Plan the days."
 ```
 
@@ -35,13 +35,13 @@ curl -X POST localhost:8080/invocations -H 'Content-Type: application/json' \
 `deploy/cdk/app.ts` is one stack, `TripTwoWaysTs`, with both hosts and one S3 bucket for the sessions:
 
 - A Lambda function, Node 22 on arm64 with 1024 MB, made from `deploy/build/`.
-- An AgentCore Runtime (`AWS::BedrockAgentCore::Runtime`) on platform version V2, made from the same folder. CDK zips it into S3, and AgentCore runs `agentcore.mjs` from the zip with Node 22. There's no container to build and no ECR repository.
+- An AgentCore Runtime (`AWS::BedrockAgentCore::Runtime`) on platform version V2, made from the same folder. CDK zips it into S3, and AgentCore runs `agentcore.js` from the zip with Node 22. There's no container to build and no ECR repository.
 - A role for AgentCore that only AgentCore in this account can take, with the model, the logs, traces, metrics in the `bedrock-agentcore` namespace, the session bucket and the code zip.
 
 `deploy/build.ts` bundles each host into one file with esbuild, the AWS SDK included, since AgentCore runs the code with Node and nothing else.
 
 ```bash
-npx tsx deploy/build.ts            # lambda.mjs and agentcore.mjs in deploy/build/
+npx tsx deploy/build.ts            # lambda.js and agentcore.js in deploy/build/
 cd deploy/cdk
 npx aws-cdk synth                  # writes the CloudFormation template to cdk.out/, read it
 npx aws-cdk deploy                 # only if you want it, and it costs money. Needs `cdk bootstrap` once per account and region

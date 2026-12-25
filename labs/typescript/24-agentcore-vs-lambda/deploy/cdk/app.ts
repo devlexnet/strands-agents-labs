@@ -98,7 +98,7 @@ class TwoWays extends Stack {
       agentRuntimeArtifact: {
         codeConfiguration: {
           code: { s3: { bucket: code.s3BucketName, prefix: code.s3ObjectKey } },
-          entryPoint: ['agentcore.mjs'],
+          entryPoint: ['agentcore.js'],
           runtime: 'NODE_22',
         },
       },

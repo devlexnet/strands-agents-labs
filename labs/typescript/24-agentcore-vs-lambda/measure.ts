@@ -11,7 +11,7 @@ import { GetFunctionConfigurationCommand, InvokeCommand, LambdaClient } from '@a
 import { loadPrices } from './prices.js'
 
 const TURNS = [
-  'Plan a trip from Oslo (OSL) to Vienna (VIE), 8 to 11 January, for two, budget 12000 NOK. Start the trip and find the typical weather.',
+  'Plan a trip from Oslo (OSL) to Vienna (VIE), 8 to 11 January 2027, for two, budget 12000 NOK. Start the trip and find the typical weather.',
   'Plan the days.',
 ]
 

@@ -1,6 +1,6 @@
 // Run one turn on your machine, with the session in .strands/. The same runTurn the two hosts call.
 //
-// npx tsx local.ts --session=vienna "Plan 8 to 11 January in Vienna for two, 12000 NOK."
+// npx tsx local.ts --session=vienna "Plan 8 to 11 January 2027 in Vienna for two, 12000 NOK."
 import { runTurn } from './agent.js'
 
 const sessionArg = process.argv.find((arg) => arg.startsWith('--session='))

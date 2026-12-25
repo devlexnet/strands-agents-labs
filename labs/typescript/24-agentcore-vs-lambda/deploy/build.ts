@@ -12,7 +12,6 @@ rmSync(OUT, { recursive: true, force: true })
 await build({
   entryPoints: { lambda: `${LAB}/lambda.ts`, agentcore: `${LAB}/agentcore.ts` },
   outdir: OUT,
-  outExtension: { '.js': '.mjs' },
   bundle: true,
   platform: 'node',
   target: 'node22',
@@ -24,4 +23,5 @@ await build({
   external: ['@aws-sdk/client-s3vectors'],
   logLevel: 'info',
 })
+// AgentCore's Node runtime wants an entry point that ends in .js, so the bundles stay .js, and this file makes them ES modules.
 writeFileSync(`${OUT}/package.json`, JSON.stringify({ type: 'module' }))
