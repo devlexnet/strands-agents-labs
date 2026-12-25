@@ -1,8 +1,0 @@
-{
-  "TripTwoWaysTs": {
-    "SessionsBucketName": "triptwowaysts-sessions8896a56d-6n5o7ufjjblm",
-    "Measure": "npx tsx measure.ts --function=trip-two-ways-ts-lambda --runtime=arn:aws:bedrock-agentcore:eu-north-1:082123056843:runtime/trip_two_ways_ts_agentcore-Q0uHvvEp3W",
-    "LambdaFunctionName": "trip-two-ways-ts-lambda",
-    "AgentRuntimeArn": "arn:aws:bedrock-agentcore:eu-north-1:082123056843:runtime/trip_two_ways_ts_agentcore-Q0uHvvEp3W"
-  }
-}
