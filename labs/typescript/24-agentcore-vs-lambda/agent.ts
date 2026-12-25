@@ -4,7 +4,7 @@
 // So a turn can land on any copy of the agent, on either host, and pick up where the last one stopped.
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { Agent, SessionManager } from '@strands-agents/sdk'
+import { AfterToolCallEvent, Agent, BeforeToolCallEvent, SessionManager } from '@strands-agents/sdk'
 import { LocalFileStorage, S3Storage } from '@strands-agents/sdk/storage'
 import { ContextInjector } from '@strands-agents/sdk/vended-plugins/context-injector'
 import { checkForecast, planDays, startTrip, typicalWeather } from './trip.js'
@@ -19,13 +19,32 @@ Every price, time and place comes from a tool. Never guess one. If a tool has no
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
+// How many tool calls may fail in one turn before the agent has to stop and answer.
+const MAX_FAILED_TOOL_CALLS = 5
+
 function storage() {
   const bucket = process.env.TRIPS_BUCKET
   return bucket ? new S3Storage(bucket, { prefix: 'sessions/' }) : new LocalFileStorage(join(HERE, '.strands'))
 }
 
+// Stop a turn that keeps calling tools that fail. Without this, a forecast for a date in the past failed 19 times
+// and a transit route 24 times in one turn, and the model kept trying. Each try sends the whole conversation again.
+function limitFailedTools(agent: Agent) {
+  let failed = 0
+  agent.addHook(AfterToolCallEvent, (event) => {
+    if (event.result.status === 'error') failed++
+  })
+  agent.addHook(BeforeToolCallEvent, (event) => {
+    if (failed >= MAX_FAILED_TOOL_CALLS) {
+      event.cancel =
+        `Not run: ${failed} tool calls have failed in this turn. ` +
+        'Stop calling tools now, and tell the user what failed and what they can do about it.'
+    }
+  })
+}
+
 export function buildAgent(sessionId: string) {
-  return new Agent({
+  const agent = new Agent({
     ...(process.env.MODEL_ID ? { model: process.env.MODEL_ID } : {}),
     systemPrompt: SYSTEM_PROMPT,
     tools: [startTrip, typicalWeather, checkForecast, planDays, wikivoyage, transitRoute],
@@ -43,6 +62,8 @@ export function buildAgent(sessionId: string) {
     // A host has no terminal to print to. The reply goes back in the answer.
     printer: false,
   })
+  limitFailedTools(agent)
+  return agent
 }
 
 // One turn: load the session, answer, save it. What comes back is the same on both hosts.

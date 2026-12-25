@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 
 from strands import Agent
+from strands.hooks import AfterToolCallEvent, BeforeToolCallEvent
 from strands.session import SnapshotSessionManager
 from strands.storage import LocalFileStorage, S3Storage
 from strands.vended_plugins.context_injector import ContextInjector
@@ -25,6 +26,9 @@ Every price, time and place comes from a tool. Never guess one. If a tool has no
 
 HERE = Path(__file__).parent
 
+# How many tool calls may fail in one turn before the agent has to stop and answer.
+MAX_FAILED_TOOL_CALLS = 5
+
 
 def storage():
     bucket = os.environ.get("TRIPS_BUCKET")
@@ -39,8 +43,32 @@ def the_trip(context) -> str:
     return f"<today>{today()}</today>\n<trip>{json.dumps(trip, ensure_ascii=False) if trip else 'No trip yet.'}</trip>"
 
 
+def limit_failed_tools(agent: Agent) -> None:
+    """Stop a turn that keeps calling tools that fail.
+
+    Without this, a forecast for a date in the past failed 19 times and a transit route 24 times in one turn,
+    and the model kept trying. Each try sends the whole conversation to the model again.
+    """
+    failed = 0
+
+    def count(event: AfterToolCallEvent) -> None:
+        nonlocal failed
+        if event.result["status"] == "error":
+            failed += 1
+
+    def stop(event: BeforeToolCallEvent) -> None:
+        if failed >= MAX_FAILED_TOOL_CALLS:
+            event.cancel_tool = (
+                f"Not run: {failed} tool calls have failed in this turn. "
+                "Stop calling tools now, and tell the user what failed and what they can do about it."
+            )
+
+    agent.add_hook(count)
+    agent.add_hook(stop)
+
+
 def build_agent(session_id: str) -> Agent:
-    return Agent(
+    agent = Agent(
         model=os.environ.get("MODEL_ID") or None,
         system_prompt=SYSTEM_PROMPT,
         tools=[start_trip, typical_weather, check_forecast, plan_days, wikivoyage, transit_route],
@@ -49,6 +77,8 @@ def build_agent(session_id: str) -> Agent:
         # A host has no terminal to print to. The reply goes back in the answer.
         callback_handler=None,
     )
+    limit_failed_tools(agent)
+    return agent
 
 
 def run_turn(session_id: str, prompt: str) -> dict:
