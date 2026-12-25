@@ -62,25 +62,32 @@ const guide = showCalls(
 )
 
 // The planner gets the three reports, and gives back a plan we can use in code.
+const Ticket = z.object({
+  summary: z.string().describe('Airline, flight number and times'),
+  price: z.number(),
+  currency: z.string(),
+  priceInBudgetCurrency: z.number().describe('The price converted with convert_currency'),
+  bookingUrl: z.string(),
+  fetchedAt: z.string(),
+})
+
+const Hotel = z.object({
+  name: z.string(),
+  pricePerNight: z.number(),
+  nights: z.number(),
+  total: z.number(),
+  currency: z.string(),
+  totalInBudgetCurrency: z.number().describe('The total converted with convert_currency'),
+  url: z.string(),
+  fetchedAt: z.string(),
+})
+
 const TripPlan = z.object({
   city: z.string(),
   dates: z.string(),
-  flight: z.object({
-    summary: z.string().describe('Airline, flight numbers and times, both ways'),
-    price: z.number(),
-    currency: z.string(),
-    bookingUrls: z.array(z.string()).describe('One link per ticket'),
-    fetchedAt: z.string(),
-  }),
-  hotel: z.object({
-    name: z.string(),
-    pricePerNight: z.number(),
-    nights: z.number(),
-    total: z.number(),
-    currency: z.string(),
-    url: z.string(),
-    fetchedAt: z.string(),
-  }),
+  outbound: Ticket.nullable().describe('The flight there, or null if the flight finder found none'),
+  homebound: Ticket.nullable().describe('The flight back, or null if the flight finder found none'),
+  hotel: Hotel.nullable().describe('The hotel, or null if the hotel finder found none'),
   airportTransfer: z.string(),
   days: z.array(
     z.object({
@@ -89,12 +96,28 @@ const TripPlan = z.object({
       weather: z.string().nullable().describe('The forecast for the day, or null if there is no forecast for it yet'),
     }),
   ),
-  totalCost: z.number().describe("Flight plus hotel, in the budget's currency"),
   budget: z.number(),
   budgetCurrency: z.string(),
-  withinBudget: z.boolean(),
+  missing: z.array(z.string()).describe("Everything the reports didn't have, such as a flight back. Empty if nothing is missing."),
   sources: z.array(z.string()),
 })
+type TripPlan = z.infer<typeof TripPlan>
+
+/** The model fills in the parts. Code adds them up, and a plan with a part missing has no answer for the budget yet. */
+function checkBudget(plan: TripPlan) {
+  const parts = { 'flight there': plan.outbound, 'flight back': plan.homebound, hotel: plan.hotel }
+  const missingParts = Object.entries(parts)
+    .filter(([, part]) => part === null)
+    .map(([name]) => name)
+  const total =
+    (plan.outbound?.priceInBudgetCurrency ?? 0) + (plan.homebound?.priceInBudgetCurrency ?? 0) + (plan.hotel?.totalInBudgetCurrency ?? 0)
+  return {
+    totalSoFar: Math.round(total * 100) / 100,
+    missingParts,
+    // null means "can't tell yet": a total without the flight back says nothing about the budget.
+    withinBudget: missingParts.length > 0 ? null : total <= plan.budget,
+  }
+}
 
 const planner = showCalls(
   new Agent({
@@ -103,7 +126,8 @@ const planner = showCalls(
     systemPrompt:
       'You put a trip together from the reports of a flight finder, a hotel finder and a city guide. ' +
       "Pick one flight and one hotel that fit the budget together. Convert prices into the budget's currency " +
-      "with convert_currency, and don't do the rate in your head. Use only what the reports say. If something is missing, say so.",
+      "with convert_currency, and don't do the rate in your head. Use only what the reports say. If a report has no flight back, " +
+      "or no hotel, leave that part empty and put it in missing. Don't fill a gap with a guess.",
     tools: [convertCurrency],
     structuredOutputSchema: TripPlan,
     printer: false,
@@ -140,9 +164,10 @@ for (const r of result.results) {
   console.log(`  ${r.nodeId}: ${(r.duration / 1000).toFixed(1)} s, ${r.usage?.inputTokens} tokens in, ${r.usage?.outputTokens} out`)
 }
 
-const plan = result.results.find((r) => r.nodeId === 'planner')?.structuredOutput
-console.log(JSON.stringify(plan, null, 2))
-await writeFile('trip-plan.json', JSON.stringify(plan, null, 2))
+const plan = result.results.find((r) => r.nodeId === 'planner')?.structuredOutput as TripPlan
+const tripPlan = { ...plan, budgetCheck: checkBudget(plan) }
+console.log(JSON.stringify(tripPlan, null, 2))
+await writeFile('trip-plan.json', JSON.stringify(tripPlan, null, 2))
 
 await flightClient.disconnect()
 await hotelClient.disconnect()

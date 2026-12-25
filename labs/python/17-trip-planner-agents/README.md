@@ -5,7 +5,7 @@ Four agents in a graph, each with only the tools for its own job:
 - `flights`: searches Google Flights through our travel server from lab 15. It only gets `search_flights`, and the hotel finder only gets `search_hotels` and `hotel_prices`.
 - `hotels`: the hotels MCP server from lab 15.
 - `guide`: Wikivoyage, Transitous, the forecast and the skills from lab 16.
-- `planner`: gets the three reports, converts prices with `convert_currency` (Frankfurter, the European Central Bank's rates), and returns a `TripPlan` as structured output. It's saved to `trip-plan.json`.
+- `planner`: gets the three reports, converts prices with `convert_currency` (Frankfurter, the European Central Bank's rates), and returns a `TripPlan` as structured output. A flight there, a flight back or a hotel that no report had stays empty and goes in `missing`. Code then adds up the parts in `check_budget`: with a part missing, the budget answer is `null`, never `true`. The plan and the check are saved to `trip-plan.json`.
 
 `flights` and `hotels` start at the same time. The guide waits for the flights, so it knows when you land. In Python, a node starts as soon as one of the nodes with an edge into it is done. The `all_reports_in` condition on the planner's edges makes it wait for all three. Run with `--no-wait` to see the planner run twice.
 

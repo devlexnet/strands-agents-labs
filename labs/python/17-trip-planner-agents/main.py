@@ -65,11 +65,12 @@ guide = Agent(
 
 
 # The planner gets the three reports, and gives back a plan we can use in code.
-class Flight(BaseModel):
-    summary: str = Field(description="Airline, flight numbers and times, both ways")
+class Ticket(BaseModel):
+    summary: str = Field(description="Airline, flight number and times")
     price: float
     currency: str
-    booking_urls: list[str] = Field(description="One link per ticket")
+    price_in_budget_currency: float = Field(description="The price converted with convert_currency")
+    booking_url: str
     fetched_at: str
 
 
@@ -79,6 +80,7 @@ class Hotel(BaseModel):
     nights: int
     total: float
     currency: str
+    total_in_budget_currency: float = Field(description="The total converted with convert_currency")
     url: str
     fetched_at: str
 
@@ -92,15 +94,32 @@ class Day(BaseModel):
 class TripPlan(BaseModel):
     city: str
     dates: str
-    flight: Flight
-    hotel: Hotel
+    outbound: Ticket | None = Field(description="The flight there, or null if the flight finder found none")
+    homebound: Ticket | None = Field(description="The flight back, or null if the flight finder found none")
+    hotel: Hotel | None = Field(description="The hotel, or null if the hotel finder found none")
     airport_transfer: str
     days: list[Day]
-    total_cost: float = Field(description="Flight plus hotel, in the budget's currency")
     budget: float
     budget_currency: str
-    within_budget: bool
+    missing: list[str] = Field(description="Everything the reports didn't have, such as a flight back. Empty if nothing is missing.")
     sources: list[str]
+
+
+def check_budget(plan: TripPlan) -> dict:
+    """The model fills in the parts. Code adds them up, and a plan with a part missing has no answer for the budget yet."""
+    parts = {"flight there": plan.outbound, "flight back": plan.homebound, "hotel": plan.hotel}
+    missing = [name for name, part in parts.items() if part is None]
+    total = sum(
+        part.total_in_budget_currency if isinstance(part, Hotel) else part.price_in_budget_currency
+        for part in parts.values()
+        if part is not None
+    )
+    return {
+        "total_so_far": round(total, 2),
+        "missing_parts": missing,
+        # None means "can't tell yet": a total without the flight back says nothing about the budget.
+        "within_budget": None if missing else total <= plan.budget,
+    }
 
 
 planner = Agent(
@@ -109,7 +128,8 @@ planner = Agent(
     system_prompt=(
         "You put a trip together from the reports of a flight finder, a hotel finder and a city guide. "
         "Pick one flight and one hotel that fit the budget together. Convert prices into the budget's currency "
-        "with convert_currency, and don't do the rate in your head. Use only what the reports say. If something is missing, say so."
+        "with convert_currency, and don't do the rate in your head. Use only what the reports say. If a report has no flight back, "
+        "or no hotel, leave that part empty and put it in missing. Don't fill a gap with a guess."
     ),
     tools=[convert_currency],
     hooks=[show_call],
@@ -161,5 +181,6 @@ for name, node in result.results.items():
     print(f"  {name}: {node.execution_time / 1000:.1f} s, {usage['inputTokens']} tokens in, {usage['outputTokens']} out")
 
 plan: TripPlan = result.results["planner"].result.structured_output
-print(plan.model_dump_json(indent=2))
-Path("trip-plan.json").write_text(plan.model_dump_json(indent=2))
+trip_plan = {**plan.model_dump(), "budget_check": check_budget(plan)}
+print(json.dumps(trip_plan, indent=2, ensure_ascii=False))
+Path("trip-plan.json").write_text(json.dumps(trip_plan, indent=2, ensure_ascii=False))
