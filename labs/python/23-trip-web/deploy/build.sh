@@ -9,5 +9,5 @@ mkdir build
 pip install --quiet --target build --platform manylinux2014_aarch64 --implementation cp --python-version 3.13 \
   --only-binary=:all: -r ../requirements.txt
 
-cp ../api.py ../handlers.py ../planner.py ../store.py ../trip.py ../trip_tools.py ../travel_server.py build/
+cp ../api.py ../handlers.py ../models.py ../planner.py ../store.py ../trip.py ../trip_tools.py ../travel_server.py build/
 du -sh build
