@@ -18,6 +18,7 @@ from strands.session import SnapshotSessionManager
 from strands.storage import LocalFileStorage, S3Storage
 from strands.vended_plugins.context_injector import ContextInjector
 
+from models import trip_model
 from store import Store
 from trip import (
     KeepBookings,
@@ -117,6 +118,7 @@ def build_agent(trip_id: str, store: Store, session: SnapshotSessionManager) -> 
         )
 
     return Agent(
+        model=trip_model(),
         system_prompt=SYSTEM_PROMPT,
         tools=[
             travel("search_flights", "search_hotels", "hotel_prices"),

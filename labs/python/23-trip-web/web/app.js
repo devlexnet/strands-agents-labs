@@ -700,6 +700,39 @@ async function download() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// ---------- Sharing ----------
+
+// The link to a trip is the only key to it, so sharing the trip is sharing the link. Nothing is sent from here:
+// the link goes to the clipboard, or into a new email in the traveller's own mail app.
+function tripLink() {
+  return `${location.origin}/trip/${tripId}#trip`;
+}
+
+function tripTitle() {
+  const request = current?.trip?.request;
+  if (!request?.destination) return "Our trip";
+  const dates = request.departDate && request.returnDate ? `, ${request.departDate} to ${request.returnDate}` : "";
+  return `Trip to ${request.destination}${dates}`;
+}
+
+async function copyLink() {
+  const button = $("#share");
+  try {
+    await navigator.clipboard.writeText(tripLink());
+    button.textContent = "Link copied";
+  } catch {
+    // No clipboard, for example on a page that isn't https. Show the link so it can be copied by hand.
+    window.prompt("Copy the link to this trip:", tripLink());
+  }
+  setTimeout(() => (button.textContent = "Copy link"), 2000);
+}
+
+function emailLink() {
+  // A mailto link can't carry a file, so the email gets the link, and the trip page opens from it.
+  const body = `${tripTitle()}:\n${tripLink()}\n\nPlanned with tripllm.devlex.org.`;
+  location.href = `mailto:?subject=${encodeURIComponent(tripTitle())}&body=${encodeURIComponent(body)}`;
+}
+
 function escapeText(text) {
   return String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
@@ -754,6 +787,8 @@ for (const area of [$("#chat-text"), $("#start-text")]) {
 }
 
 document.querySelectorAll(".switch button").forEach((button) => button.addEventListener("click", () => showPane(button.dataset.pane)));
+$("#share").addEventListener("click", copyLink);
+$("#share-email").addEventListener("click", emailLink);
 $("#download").addEventListener("click", download);
 $("#print").addEventListener("click", () => window.print());
 window.addEventListener("popstate", route);

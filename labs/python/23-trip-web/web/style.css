@@ -573,14 +573,21 @@ button.quiet:hover {
   gap: 8px;
   flex-wrap: wrap;
 }
-.sheet-actions button:first-child {
+.sheet-actions button:not(:last-child) {
   background: transparent;
   color: var(--ink);
   box-shadow: inset 0 0 0 1.5px var(--ink);
 }
-.sheet-actions button:first-child:hover {
+.sheet-actions button:not(:last-child):hover {
   background: var(--ink);
   color: var(--white);
+}
+
+.share-note {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--ink);
+  opacity: 0.75;
 }
 
 /* "I booked it" */

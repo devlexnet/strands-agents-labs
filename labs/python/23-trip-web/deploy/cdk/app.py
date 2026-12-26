@@ -113,6 +113,9 @@ class TripWeb(Stack):
 
         # The SerpApi key. CDK makes the secret with a random value, and you put the real key in after the deploy.
         serpapi_key = secretsmanager.Secret(self, "SerpApiKey", secret_name=f"{name}/serpapi-api-key", description="The SerpApi key for tripllm. Set the value yourself.")
+        # The Claude API key, made and filled in the same way. Until it holds a real key, the Claude API turns the planner
+        # away, and the planner falls back to Bedrock.
+        claude_key = secretsmanager.Secret(self, "ClaudeApiKey", secret_name=f"{name}/anthropic-api-key", description="The Claude API key for tripllm. Set the value yourself.")
         # The salt for the visitor hashes. Random, and nobody needs to know it.
         visitor_salt = secretsmanager.Secret(
             self,
@@ -150,6 +153,7 @@ class TripWeb(Stack):
                 "TRIPS_BUCKET": sessions.bucket_name,
                 # Where the key is, not the key. The worker reads it when it starts.
                 "SERPAPI_SECRET_ARN": serpapi_key.secret_arn,
+                "ANTHROPIC_SECRET_ARN": claude_key.secret_arn,
                 **limits,
             },
         )
@@ -170,6 +174,7 @@ class TripWeb(Stack):
         # The session manager lists a trip's snapshots.
         worker.add_to_role_policy(iam.PolicyStatement(sid="ListSessions", actions=["s3:ListBucket"], resources=[sessions.bucket_arn]))
         serpapi_key.grant_read(worker)
+        claude_key.grant_read(worker)
 
         api = lambda_.Function(
             self,
@@ -283,6 +288,7 @@ class TripWeb(Stack):
 
         cdk.CfnOutput(self, "Url", value=f"https://{domain or distribution.distribution_domain_name}")
         cdk.CfnOutput(self, "SerpApiSecretName", value=serpapi_key.secret_name, description="Put your SerpApi key in this secret.")
+        cdk.CfnOutput(self, "ClaudeApiSecretName", value=claude_key.secret_name, description="Put your Claude API key in this secret.")
 
 
 app = cdk.App()

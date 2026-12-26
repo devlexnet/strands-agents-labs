@@ -50,11 +50,13 @@ _key_loaded = False
 
 def worker_handler(event, context):
     global _key_loaded
-    if not _key_loaded and os.environ.get("SERPAPI_SECRET_ARN"):
-        # The key stays in Secrets Manager. The worker reads it once per cold start, and only the worker can.
-        secret = boto3.client("secretsmanager").get_secret_value(SecretId=os.environ["SERPAPI_SECRET_ARN"])
-        os.environ["SERPAPI_API_KEY"] = secret["SecretString"]
+    if not _key_loaded:
+        # The keys stay in Secrets Manager. The worker reads them once per cold start, and only the worker can.
+        secrets = boto3.client("secretsmanager")
+        for arn, variable in (("SERPAPI_SECRET_ARN", "SERPAPI_API_KEY"), ("ANTHROPIC_SECRET_ARN", "ANTHROPIC_API_KEY")):
+            if os.environ.get(arn):
+                os.environ[variable] = secrets.get_secret_value(SecretId=os.environ[arn])["SecretString"]
         _key_loaded = True
-    import planner  # after the key is set, since the travel server gets it from the environment
+    import planner  # after the keys are set, since the travel server and the Claude API client read them from the environment
 
     planner.run(store, event["trip_id"], event["event"])
